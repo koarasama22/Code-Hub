@@ -17,7 +17,7 @@ type TinyModel = {
   trainedAt: string;
 };
 
-const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
+const MODEL_ID = "onnx-community/SmolLM2-135M-Instruct-ONNX-GQA";
 const DATASET_KEY = "zeno-ai-dataset-v1";
 const TINY_MODEL_KEY = "zeno-ai-tiny-model-v1";
 
@@ -189,7 +189,7 @@ export default function Home() {
       const generator = await loadModel();
       const conversation: ModelMessage[] = [
         { role: "system", content: "あなたはZENO AIです。日本語で、正確で分かりやすく簡潔に回答してください。分からないことは推測せず、分からないと伝えてください。" },
-        ...nextMessages.slice(-12).map(message => ({ role: message.role, content: message.text }))
+        ...nextMessages.slice(-8).map(message => ({ role: message.role, content: message.text }))
       ];
       const { TextStreamer } = await import("@huggingface/transformers");
       const streamer = new TextStreamer(generator.tokenizer, {
@@ -204,7 +204,7 @@ export default function Home() {
           });
         }
       });
-      const result = await generator(conversation, { max_new_tokens: 220, temperature: 0.7, streamer });
+      const result = await generator(conversation, { max_new_tokens: 96, temperature: 0.7, streamer });
       const generated = result?.[0]?.generated_text;
       const finalText = Array.isArray(generated) ? generated[generated.length - 1]?.content : generated;
       if (typeof finalText === "string") {
@@ -249,7 +249,7 @@ export default function Home() {
       const result = await generator([
         { role: "system", content: "あなたはZENO AI Agentです。日本語で、具体的で安全な作業計画を作成してください。各手順は必ず番号付きで1行ずつ出力し、前置きは不要です。" },
         { role: "user", content: instruction }
-      ], { max_new_tokens: 280, temperature: 0.35 });
+      ], { max_new_tokens: 160, temperature: 0.35 });
       const generated = result?.[0]?.generated_text;
       const raw = Array.isArray(generated) ? String(generated[generated.length - 1]?.content || "") : String(generated || "");
       const numbered = raw.split(/\r?\n/).map((line: string) => line.match(/^\s*\d+[.)、:]\s*(.+)$/)?.[1]?.trim()).filter((line: string | undefined): line is string => Boolean(line && line.length > 3));
@@ -335,7 +335,7 @@ export default function Home() {
           <div className="section-title">PROJECT PRINCIPLES</div><div className="info-grid"><div className="info"><strong><ShieldCheck size={15} style={{display:"inline",marginRight:7,color:"#86efac"}}/>No paid API</strong><span>外部AI APIの従量課金を使わない設計。</span></div><div className="info"><strong><Cpu size={15} style={{display:"inline",marginRight:7,color:"#a78bfa"}}/>Local inference</strong><span>モデル推論はユーザー端末を優先。</span></div><div className="info"><strong><Zap size={15} style={{display:"inline",marginRight:7,color:"#67e8f9"}}/>Incremental build</strong><span>小さく実装・検証して機能を拡張。</span></div></div>
         </>}
 
-        {active === "chat" && <section className="workspace"><div className="workspace-head"><strong><MessageSquare size={16} style={{display:"inline",marginRight:8}}/>Conversation</strong><div className="row"><span className="pill">MODEL: {modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : modelStatus === "error" ? "ERROR" : "NOT LOADED"}</span><button className="primary" style={{marginTop:0}} onClick={() => loadModel().catch(() => {})} disabled={modelStatus === "loading" || modelStatus === "ready"}>{modelStatus === "loading" ? "Loading..." : modelStatus === "ready" ? "Loaded" : "Load free model"}</button><button className="primary" style={{marginTop:0}} onClick={resetChat} disabled={!messages.length || isGenerating}>Clear</button></div></div>{modelStatus === "loading" && <div className="model-progress">{modelProgress}</div>}{modelStatus === "error" && <div className="model-error">モデルの読み込みに失敗しました: {modelError}</div>}<div className="workspace-body">{messages.length === 0 ? <div className="muted" style={{margin:"auto",textAlign:"center",lineHeight:2}}>こんにちは。ZENO AI Chat です。<br/>「Load free model」を押してモデルを読み込んでください。</div> : messages.map((m,i) => <div className={"message " + m.role} key={i}>{m.text || (isGenerating && i === messages.length - 1 ? "考えています..." : "")}</div>)}</div><div className="composer"><textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="メッセージを入力..." disabled={isGenerating}/><button className="primary" onClick={sendMessage} disabled={isGenerating || !prompt.trim()}>{isGenerating ? "Thinking..." : "Send"}</button></div></section>}
+        {active === "chat" && <section className="workspace"><div className="workspace-head"><strong><MessageSquare size={16} style={{display:"inline",marginRight:8}}/>Conversation</strong><div className="row"><span className="pill">MODEL: SmolLM2 135M · {modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : modelStatus === "error" ? "ERROR" : "NOT LOADED"}</span><button className="primary" style={{marginTop:0}} onClick={() => loadModel().catch(() => {})} disabled={modelStatus === "loading" || modelStatus === "ready"}>{modelStatus === "loading" ? "Loading..." : modelStatus === "ready" ? "Loaded" : "Load free model"}</button><button className="primary" style={{marginTop:0}} onClick={resetChat} disabled={!messages.length || isGenerating}>Clear</button></div></div>{modelStatus === "loading" && <div className="model-progress">{modelProgress}</div>}{modelStatus === "error" && <div className="model-error">モデルの読み込みに失敗しました: {modelError}</div>}<div className="workspace-body">{messages.length === 0 ? <div className="muted" style={{margin:"auto",textAlign:"center",lineHeight:2}}>こんにちは。ZENO AI Chat です。<br/>「Load free model」を押して軽量モデルを読み込んでください。</div> : messages.map((m,i) => <div className={"message " + m.role} key={i}>{m.text || (isGenerating && i === messages.length - 1 ? "考えています..." : "")}</div>)}</div><div className="composer"><textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="メッセージを入力..." disabled={isGenerating}/><button className="primary" onClick={sendMessage} disabled={isGenerating || !prompt.trim()}>{isGenerating ? "Thinking..." : "Send"}</button></div></section>}
 
         {active === "agent" && <div className="panel"><h3><Bot size={17} style={{display:"inline",marginRight:8}}/>AI task planner</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>読み込んだZENO AIモデルが目標を分析し、具体的な作業手順を提案します。手順の進捗をチェックできます。実際の操作や外部サービスへの送信は行いません。</p><textarea className="field" rows={4} value={agentGoal} onChange={e => setAgentGoal(e.target.value)} placeholder="例：MinecraftのPvPマップを作り、友達と遊べる状態にする"/><div className="row" style={{marginTop:12}}><button className="primary" style={{marginTop:0}} onClick={createAgentPlan} disabled={!agentGoal.trim() || isGenerating}>{isGenerating ? "Creating..." : "Create AI plan"}</button><button className="primary" style={{marginTop:0}} onClick={() => {setAgentSteps([]);setAgentStatus("");setAgentError("");}} disabled={!agentSteps.length && !agentError}>Reset</button></div>{agentStatus && <p className="model-progress" style={{marginTop:14,borderRadius:8}}>{agentStatus}</p>}{agentError && <p className="model-error" style={{marginTop:14,borderRadius:8}}>{agentError}</p>}{agentSteps.length > 0 && <div style={{marginTop:20}}><div className="status-line"><strong>Proposed steps</strong><span>{agentSteps.filter(step => step.done).length} / {agentSteps.length} completed</span></div><div style={{height:7,background:"#252d40",borderRadius:8,overflow:"hidden",marginTop:10}}><div style={{height:"100%",width:(agentSteps.filter(step => step.done).length / agentSteps.length * 100) + "%",background:"#a78bfa",transition:"width .2s"}}/></div>{agentSteps.map((step,i)=><label className="info" style={{marginTop:9,display:"flex",gap:10,alignItems:"flex-start",cursor:"pointer"}} key={i}><input type="checkbox" checked={step.done} onChange={e => setAgentSteps(old => old.map((item,index) => index === i ? {...item,done:e.target.checked} : item))}/><span style={{fontSize:13,color:step.done ? "#8993a8" : "#edf1fa",textDecoration:step.done ? "line-through" : "none"}}><strong>STEP {i+1}</strong><br/>{step.text}</span></label>)}</div>}</div>}
 
