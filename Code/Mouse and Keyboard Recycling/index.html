@@ -273,6 +273,13 @@
       whiteOverlay.classList.add('active');
       addLog('<span style="color:#94a3b8">画面を真っ白にしました</span>');
     }
+
+    function hideWhite() {
+      if (!isWhite) return;
+      isWhite = false;
+      whiteOverlay.classList.remove('active');
+      addLog('<span style="color:#94a3b8">真っ白画面を解除しました</span>');
+    }
     function hideWhite() {
       if (!isWhite) return;
       isWhite = false;
@@ -300,9 +307,6 @@
         crosshair.classList.remove('active');
         updateStatus();
         addLog('<span style="color:#94a3b8">カーソルロックを解除しました</span>');
-        if (recording) {
-          stopRecording();
-        }
       }
     });
     document.addEventListener('pointerlockerror', () => {
@@ -333,6 +337,14 @@
       addLog(`マウスクリック: ${btn}ボタン`);
     });
     document.addEventListener('keydown', (e) => {
+      if (isWhite && e.key === 'Escape') {
+        e.preventDefault();
+        hideWhite();
+        if (document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+        return;
+      }
       if (!recording) return;
       if (e.key === 'ArrowUp' && !isWhite) {
         e.preventDefault();
