@@ -1,62 +1,175 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { BrainCircuit, Bot, MessageSquare, LayoutDashboard, Settings, Cpu, ArrowUpRight, ShieldCheck, Zap } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BrainCircuit, Bot, MessageSquare, LayoutDashboard, Settings, Cpu, ArrowUpRight, ShieldCheck, Zap, Download, Upload, Play, RotateCcw, Trash2 } from "lucide-react";
 
 type Module = "home" | "chat" | "agent" | "model" | "settings";
 type ChatMessage = { role: "user" | "assistant"; text: string };
 type ModelMessage = { role: "system" | "user" | "assistant"; content: string };
+type AgentStep = { text: string; done: boolean };
+type TinyModel = {
+  transitions: Record<string, Record<string, number>>;
+  frequencies: Record<string, number>;
+  characters: number;
+  vocabulary: number;
+  contexts: number;
+  accuracy: number;
+  trainedAt: string;
+};
 
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
+const DATASET_KEY = "zeno-ai-dataset-v1";
+const TINY_MODEL_KEY = "zeno-ai-tiny-model-v1";
 
 const modules = [
   { id: "chat" as const, title: "AI Chat", label: "01 / CONVERSATION", description: "ローカルAIモデルと会話する。質問、文章作成、要約、コードの相談に対応。", icon: MessageSquare },
-  { id: "agent" as const, title: "AI Agent", label: "02 / WORKFLOW", description: "目標を小さなタスクに分解し、確認しながら順番に実行する。", icon: Bot },
-  { id: "model" as const, title: "Model Lab", label: "03 / EXPERIMENT", description: "独自データセットの作成、小型モデルの学習実験、評価を行う。", icon: BrainCircuit }
+  { id: "agent" as const, title: "AI Agent", label: "02 / WORKFLOW", description: "目標をAIで具体的な手順に分解し、進捗を管理する。", icon: Bot },
+  { id: "model" as const, title: "Model Lab", label: "03 / EXPERIMENT", description: "独自データで小型の文字予測モデルを学習・評価する。", icon: BrainCircuit }
 ];
+
+function trainTinyModel(source: string): TinyModel {
+  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const text = lines.join("\n");
+  if (text.length < 30) throw new Error("学習データが少なすぎます。30文字以上を入力してください。");
+  const transitions: Record<string, Record<string, number>> = {};
+  const frequencies: Record<string, number> = {};
+  let total = 0;
+  let correct = 0;
+  let tested = 0;
+  for (const line of lines) {
+    const chars = Array.from(line);
+    for (let i = 0; i < chars.length; i++) {
+      const char = chars[i];
+      frequencies[char] = (frequencies[char] || 0) + 1;
+      total++;
+      if (i >= 2) {
+        const context = chars[i - 2] + chars[i - 1];
+        const bucket = transitions[context] || (transitions[context] = {});
+        bucket[char] = (bucket[char] || 0) + 1;
+        const best = Object.entries(bucket).sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (best === char) correct++;
+        tested++;
+      }
+    }
+  }
+  return {
+    transitions,
+    frequencies,
+    characters: total,
+    vocabulary: Object.keys(frequencies).length,
+    contexts: Object.keys(transitions).length,
+    accuracy: tested ? Math.round((correct / tested) * 100) : 0,
+    trainedAt: new Date().toLocaleString("ja-JP")
+  };
+}
+
+function generateTinyText(model: TinyModel, seed: string, length: number): string {
+  const chars = Array.from(seed);
+  if (chars.length < 2) throw new Error("最初の文字を2文字以上入力してください。");
+  const output = [...chars];
+  const frequencyEntries = Object.entries(model.frequencies);
+  for (let i = 0; i < length; i++) {
+    const context = output.slice(-2).join("");
+    const options = Object.entries(model.transitions[context] || {});
+    const pool = options.length ? options : frequencyEntries;
+    if (!pool.length) break;
+    const total = pool.reduce((sum, item) => sum + item[1], 0);
+    let pick = Math.random() * total;
+    let next = pool[0][0];
+    for (const [char, count] of pool) {
+      pick -= count;
+      if (pick <= 0) {
+        next = char;
+        break;
+      }
+    }
+    output.push(next);
+  }
+  return output.join("");
+}
 
 export default function Home() {
   const [active, setActive] = useState<Module>("home");
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [dataset, setDataset] = useState("ZENO AI は無料のローカル AI プロジェクトです。\nユーザーのデータはブラウザ内で扱います。");
+  const [dataset, setDataset] = useState("ZENO AI は無料のローカル AI プロジェクトです。\nユーザーのデータはブラウザ内で扱います。\nAI Agent は目標を整理し、実行可能な手順を提案します。\nModel Lab ではデータから文字の並び方を学習します。");
   const [agentGoal, setAgentGoal] = useState("");
-  const [agentSteps, setAgentSteps] = useState<string[]>([]);
+  const [agentSteps, setAgentSteps] = useState<AgentStep[]>([]);
+  const [agentStatus, setAgentStatus] = useState("");
+  const [agentError, setAgentError] = useState("");
   const [modelStatus, setModelStatus] = useState<"not-loaded" | "loading" | "ready" | "error">("not-loaded");
   const [modelProgress, setModelProgress] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [modelError, setModelError] = useState("");
+  const [tinyModel, setTinyModel] = useState<TinyModel | null>(null);
+  const [trainingStatus, setTrainingStatus] = useState("");
+  const [trainingError, setTrainingError] = useState("");
+  const [seed, setSeed] = useState("ZENO AI");
+  const [generatedSample, setGeneratedSample] = useState("");
+  const [sampleLength, setSampleLength] = useState("120");
   const generatorRef = useRef<any>(null);
+  const loadingRef = useRef<Promise<any> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const title = active === "home" ? "Your AI workspace" : active === "chat" ? "AI Chat" : active === "agent" ? "AI Agent" : active === "model" ? "Model Lab" : "Settings";
 
+  useEffect(() => {
+    try {
+      const savedDataset = localStorage.getItem(DATASET_KEY);
+      const savedModel = localStorage.getItem(TINY_MODEL_KEY);
+      if (savedDataset) setDataset(savedDataset);
+      if (savedModel) setTinyModel(JSON.parse(savedModel) as TinyModel);
+    } catch {
+      setTrainingStatus("保存データを読み込めませんでした。");
+    }
+  }, []);
+
+  const updateDataset = (value: string) => {
+    setDataset(value);
+    try {
+      localStorage.setItem(DATASET_KEY, value);
+    } catch {
+      setTrainingStatus("ブラウザの保存容量が不足しています。");
+    }
+  };
+
   const loadModel = async () => {
-    if (generatorRef.current || modelStatus === "loading") return;
+    if (generatorRef.current) return generatorRef.current;
+    if (loadingRef.current) return loadingRef.current;
     setModelStatus("loading");
     setModelError("");
     setModelProgress("モデルの準備を開始しています...");
-    try {
-      const { pipeline } = await import("@huggingface/transformers");
-      generatorRef.current = await pipeline("text-generation", MODEL_ID, {
-        dtype: "q4",
-        progress_callback: (progress: any) => {
-          if (progress.status === "progress" && typeof progress.progress === "number") {
-            setModelProgress(progress.file ? progress.file + " · " + Math.round(progress.progress) + "%" : Math.round(progress.progress) + "%");
-          } else if (progress.status === "done") {
-            setModelProgress("モデルデータを準備しました");
-          } else if (progress.status === "initiate") {
-            setModelProgress("ダウンロード中: " + (progress.file || "モデルファイル"));
+    const task = (async () => {
+      try {
+        const { pipeline } = await import("@huggingface/transformers");
+        const generator = await pipeline("text-generation", MODEL_ID, {
+          dtype: "q4",
+          progress_callback: (progress: any) => {
+            if (progress.status === "progress" && typeof progress.progress === "number") {
+              setModelProgress(progress.file ? progress.file + " · " + Math.round(progress.progress) + "%" : Math.round(progress.progress) + "%");
+            } else if (progress.status === "done") {
+              setModelProgress("モデルデータを準備しました");
+            } else if (progress.status === "initiate") {
+              setModelProgress("ダウンロード中: " + (progress.file || "モデルファイル"));
+            }
           }
-        }
-      } as any);
-      setModelStatus("ready");
-      setModelProgress("モデル読み込み完了");
-    } catch (error) {
-      console.error(error);
-      setModelStatus("error");
-      setModelError(error instanceof Error ? error.message : "モデルを読み込めませんでした。");
-      setModelProgress("");
-    }
+        } as any);
+        generatorRef.current = generator;
+        setModelStatus("ready");
+        setModelProgress("モデル読み込み完了");
+        return generator;
+      } catch (error) {
+        console.error(error);
+        setModelStatus("error");
+        setModelError(error instanceof Error ? error.message : "モデルを読み込めませんでした。");
+        setModelProgress("");
+        throw error;
+      } finally {
+        loadingRef.current = null;
+      }
+    })();
+    loadingRef.current = task;
+    return task;
   };
 
   const sendMessage = async () => {
@@ -67,14 +180,13 @@ export default function Home() {
     setMessages([...nextMessages, { role: "assistant", text: "" }]);
     setIsGenerating(true);
     try {
-      if (!generatorRef.current) await loadModel();
-      if (!generatorRef.current) throw new Error("モデルを読み込めませんでした。エラー表示を確認してください。");
+      const generator = await loadModel();
       const conversation: ModelMessage[] = [
         { role: "system", content: "あなたはZENO AIです。日本語で、正確で分かりやすく簡潔に回答してください。分からないことは推測せず、分からないと伝えてください。" },
         ...nextMessages.slice(-12).map(message => ({ role: message.role, content: message.text }))
       ];
       const { TextStreamer } = await import("@huggingface/transformers");
-      const streamer = new TextStreamer(generatorRef.current.tokenizer, {
+      const streamer = new TextStreamer(generator.tokenizer, {
         skip_prompt: true,
         skip_special_tokens: true,
         callback_function: (token: string) => {
@@ -86,11 +198,7 @@ export default function Home() {
           });
         }
       });
-      const result = await generatorRef.current(conversation, {
-        max_new_tokens: 180,
-        temperature: 0.7,
-        streamer
-      });
+      const result = await generator(conversation, { max_new_tokens: 220, temperature: 0.7, streamer });
       const generated = result?.[0]?.generated_text;
       const finalText = Array.isArray(generated) ? generated[generated.length - 1]?.content : generated;
       if (typeof finalText === "string") {
@@ -102,7 +210,6 @@ export default function Home() {
         });
       }
     } catch (error) {
-      console.error(error);
       const detail = error instanceof Error ? error.message : "不明なエラー";
       setMessages(old => {
         const updated = [...old];
@@ -110,17 +217,88 @@ export default function Home() {
         if (last?.role === "assistant") updated[updated.length - 1] = { ...last, text: "エラー: " + detail };
         return updated;
       });
-      if (!generatorRef.current) setModelStatus("error");
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const planAgent = () => {
+  const createAgentPlan = async () => {
     const goal = agentGoal.trim();
-    if (!goal) return;
-    setAgentSteps(["目的を確認する: " + goal, "必要な情報と作業を整理する", "実行可能な手順に分割する", "結果を確認してレポートにまとめる"]);
+    if (!goal || isGenerating) return;
+    setAgentSteps([]);
+    setAgentError("");
+    setAgentStatus("AIモデルを準備しています...");
+    setIsGenerating(true);
+    try {
+      const generator = await loadModel();
+      setAgentStatus("目標を分析して計画を作成しています...");
+      const instruction = [
+        "あなたはZENO AI Agentです。ユーザーの目標を達成するための現実的で安全な作業計画を日本語で作ってください。",
+        "5〜8個の具体的な手順を出してください。",
+        "各手順は必ず「1. 手順」の形式で1行ずつ書いてください。前置きや結論は不要です。",
+        "不明な条件がある場合は、最初の手順で確認事項を整理してください。",
+        "危険な作業、違法行為、他人のデータへの無断アクセスは提案しないでください。",
+        "目標: " + goal
+      ].join("\n");
+      const result = await generator(instruction, { max_new_tokens: 280, temperature: 0.35 });
+      const raw = String(result?.[0]?.generated_text || "");
+      const lines = raw.split(/\r?\n/).map((line: string) => line.replace(/^\s*(?:[-*•]|\d+[.)、:]?)\s*/, "").trim()).filter((line: string) => line.length > 3);
+      const steps = lines.slice(-8).map((text: string) => ({ text, done: false }));
+      if (!steps.length) throw new Error("計画を読み取れませんでした。もう一度実行してください。");
+      setAgentSteps(steps);
+      setAgentStatus("計画を作成しました。内容を確認し、終わった手順にチェックしてください。");
+    } catch (error) {
+      setAgentError(error instanceof Error ? error.message : "計画の作成に失敗しました。");
+      setAgentStatus("");
+    } finally {
+      setIsGenerating(false);
+    }
   };
+
+  const trainModel = () => {
+    setTrainingError("");
+    setTrainingStatus("データを学習しています...");
+    setGeneratedSample("");
+    try {
+      const trained = trainTinyModel(dataset);
+      setTinyModel(trained);
+      localStorage.setItem(TINY_MODEL_KEY, JSON.stringify(trained));
+      setTrainingStatus("学習が完了しました。");
+    } catch (error) {
+      setTrainingError(error instanceof Error ? error.message : "学習に失敗しました。");
+      setTrainingStatus("");
+    }
+  };
+
+  const generateSample = () => {
+    if (!tinyModel) return;
+    try {
+      const result = generateTinyText(tinyModel, seed, Math.max(10, Math.min(500, Number(sampleLength) || 120)));
+      setGeneratedSample(result);
+    } catch (error) {
+      setTrainingError(error instanceof Error ? error.message : "文章を生成できませんでした。");
+    }
+  };
+
+  const exportDataset = () => {
+    const blob = new Blob([dataset], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "zeno-ai-dataset.txt";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importDataset = async (file?: File) => {
+    if (!file) return;
+    updateDataset(await file.text());
+    setTrainingStatus("データセットを読み込みました。再学習するとモデルに反映されます。");
+    setTinyModel(null);
+    localStorage.removeItem(TINY_MODEL_KEY);
+  };
+
+  const resetChat = () => setMessages([]);
 
   return (
     <div className="shell">
@@ -133,12 +311,12 @@ export default function Home() {
           <button className={active === "model" ? "active" : ""} onClick={() => setActive("model")}><BrainCircuit size={17}/>Model Lab</button>
         </nav></div>
         <div><div className="nav-label">PREFERENCES</div><nav className="nav"><button className={active === "settings" ? "active" : ""} onClick={() => setActive("settings")}><Settings size={17}/>Settings</button></nav></div>
-        <div className="sidebar-bottom"><div style={{fontSize:12,fontWeight:700}}>SYSTEM STATUS</div><div className="status-line"><span><i className="dot"/>Browser AI</span><span>{modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : "IDLE"}</span></div><div className="status-line"><span>External API</span><span>OFF</span></div></div>
+        <div className="sidebar-bottom"><div style={{fontSize:12,fontWeight:700}}>SYSTEM STATUS</div><div className="status-line"><span><i className="dot"/>Browser AI</span><span>{modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : modelStatus === "error" ? "ERROR" : "IDLE"}</span></div><div className="status-line"><span>External API</span><span>OFF</span></div></div>
       </aside>
       <main>
         <div className="topbar"><div className="eyebrow">ZENO AI / {active.toUpperCase()}</div><div className="pill"><ShieldCheck size={12} style={{display:"inline",marginRight:6}}/>NO PAID API</div></div>
         <h1>{title}</h1>
-        <p className="subtitle">{active === "home" ? "3つのAI機能を、ひとつの場所に。無料・ローカル処理を基本に開発します。" : "ブラウザ内で動作する無料AIワークスペース。"}</p>
+        <p className="subtitle">{active === "home" ? "Chat・Agent・Model Labをひとつに。無料・ブラウザ内処理を基本に開発します。" : "ブラウザ内で動作する無料AIワークスペース。"}</p>
 
         {active === "home" && <>
           <section className="hero"><div className="eyebrow">BUILD / LEARN / CREATE</div><h2>Intelligence, on your terms.</h2><p>ZENO AI は Chat・Agent・Model Lab を統合する個人向けAIワークスペースです。外部の有料AI APIに依存せず、利用可能な範囲でブラウザ内処理を優先します。</p><div className="row"><span className="pill">Browser-based AI</span><span className="pill">Open-source first</span><span className="pill">Local data</span></div></section>
@@ -146,14 +324,14 @@ export default function Home() {
           <div className="section-title">PROJECT PRINCIPLES</div><div className="info-grid"><div className="info"><strong><ShieldCheck size={15} style={{display:"inline",marginRight:7,color:"#86efac"}}/>No paid API</strong><span>外部AI APIの従量課金を使わない設計。</span></div><div className="info"><strong><Cpu size={15} style={{display:"inline",marginRight:7,color:"#a78bfa"}}/>Local inference</strong><span>モデル推論はユーザー端末を優先。</span></div><div className="info"><strong><Zap size={15} style={{display:"inline",marginRight:7,color:"#67e8f9"}}/>Incremental build</strong><span>小さく実装・検証して機能を拡張。</span></div></div>
         </>}
 
-        {active === "chat" && <section className="workspace"><div className="workspace-head"><strong><MessageSquare size={16} style={{display:"inline",marginRight:8}}/>Conversation</strong><div className="row"><span className="pill">MODEL: {modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : modelStatus === "error" ? "ERROR" : "NOT LOADED"}</span><button className="primary" style={{marginTop:0}} onClick={loadModel} disabled={modelStatus === "loading" || modelStatus === "ready"}>{modelStatus === "loading" ? "Loading..." : modelStatus === "ready" ? "Loaded" : "Load free model"}</button></div></div>{modelStatus === "loading" && <div className="model-progress">{modelProgress}</div>}{modelStatus === "error" && <div className="model-error">モデルの読み込みに失敗しました: {modelError}</div>}<div className="workspace-body">{messages.length === 0 ? <div className="muted" style={{margin:"auto",textAlign:"center",lineHeight:2}}>こんにちは。ZENO AI Chat です。<br/>「Load free model」を押してモデルを読み込んでください。</div> : messages.map((m,i) => <div className={"message " + m.role} key={i}>{m.text || (isGenerating && i === messages.length - 1 ? "考えています..." : "")}</div>)}</div><div className="composer"><textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="メッセージを入力..." disabled={isGenerating}/><button className="primary" onClick={sendMessage} disabled={isGenerating || !prompt.trim()}>{isGenerating ? "Thinking..." : "Send"}</button></div></section>}
+        {active === "chat" && <section className="workspace"><div className="workspace-head"><strong><MessageSquare size={16} style={{display:"inline",marginRight:8}}/>Conversation</strong><div className="row"><span className="pill">MODEL: {modelStatus === "ready" ? "READY" : modelStatus === "loading" ? "LOADING" : modelStatus === "error" ? "ERROR" : "NOT LOADED"}</span><button className="primary" style={{marginTop:0}} onClick={() => loadModel().catch(() => {})} disabled={modelStatus === "loading" || modelStatus === "ready"}>{modelStatus === "loading" ? "Loading..." : modelStatus === "ready" ? "Loaded" : "Load free model"}</button><button className="primary" style={{marginTop:0}} onClick={resetChat} disabled={!messages.length || isGenerating}>Clear</button></div></div>{modelStatus === "loading" && <div className="model-progress">{modelProgress}</div>}{modelStatus === "error" && <div className="model-error">モデルの読み込みに失敗しました: {modelError}</div>}<div className="workspace-body">{messages.length === 0 ? <div className="muted" style={{margin:"auto",textAlign:"center",lineHeight:2}}>こんにちは。ZENO AI Chat です。<br/>「Load free model」を押してモデルを読み込んでください。</div> : messages.map((m,i) => <div className={"message " + m.role} key={i}>{m.text || (isGenerating && i === messages.length - 1 ? "考えています..." : "")}</div>)}</div><div className="composer"><textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === "Enter" && !e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="メッセージを入力..." disabled={isGenerating}/><button className="primary" onClick={sendMessage} disabled={isGenerating || !prompt.trim()}>{isGenerating ? "Thinking..." : "Send"}</button></div></section>}
 
-        {active === "agent" && <div className="panel"><h3><Bot size={17} style={{display:"inline",marginRight:8}}/>Task planner</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>目標を入力すると、ブラウザ内で実行計画のたたき台を作ります。外部サイトへの送信やファイル変更などは、将来も確認なしに実行しません。</p><textarea className="field" rows={4} value={agentGoal} onChange={e => setAgentGoal(e.target.value)} placeholder="例：マイクラのPvPマップの制作計画を作って..."/><button className="primary" onClick={planAgent}>Create plan</button>{agentSteps.length > 0 && <div style={{marginTop:20}}><h3>Proposed steps</h3>{agentSteps.map((step,i)=><div className="info" style={{marginTop:8}} key={i}><span>STEP {i+1}</span><div style={{fontSize:13,marginTop:5}}>{step}</div></div>)}</div>}</div>}
+        {active === "agent" && <div className="panel"><h3><Bot size={17} style={{display:"inline",marginRight:8}}/>AI task planner</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>読み込んだZENO AIモデルが目標を分析し、具体的な作業手順を提案します。手順の進捗をチェックできます。実際の操作や外部サービスへの送信は行いません。</p><textarea className="field" rows={4} value={agentGoal} onChange={e => setAgentGoal(e.target.value)} placeholder="例：MinecraftのPvPマップを作り、友達と遊べる状態にする"/><div className="row" style={{marginTop:12}}><button className="primary" style={{marginTop:0}} onClick={createAgentPlan} disabled={!agentGoal.trim() || isGenerating}>{isGenerating ? "Creating..." : "Create AI plan"}</button><button className="primary" style={{marginTop:0}} onClick={() => {setAgentSteps([]);setAgentStatus("");setAgentError("");}} disabled={!agentSteps.length && !agentError}>Reset</button></div>{agentStatus && <p className="model-progress" style={{marginTop:14,borderRadius:8}}>{agentStatus}</p>}{agentError && <p className="model-error" style={{marginTop:14,borderRadius:8}}>{agentError}</p>}{agentSteps.length > 0 && <div style={{marginTop:20}}><div className="status-line"><strong>Proposed steps</strong><span>{agentSteps.filter(step => step.done).length} / {agentSteps.length} completed</span></div><div style={{height:7,background:"#252d40",borderRadius:8,overflow:"hidden",marginTop:10}}><div style={{height:"100%",width:(agentSteps.filter(step => step.done).length / agentSteps.length * 100) + "%",background:"#a78bfa",transition:"width .2s"}}/></div>{agentSteps.map((step,i)=><label className="info" style={{marginTop:9,display:"flex",gap:10,alignItems:"flex-start",cursor:"pointer"}} key={i}><input type="checkbox" checked={step.done} onChange={e => setAgentSteps(old => old.map((item,index) => index === i ? {...item,done:e.target.checked} : item))}/><span style={{fontSize:13,color:step.done ? "#8993a8" : "#edf1fa",textDecoration:step.done ? "line-through" : "none"}}><strong>STEP {i+1}</strong><br/>{step.text}</span></label>)}</div>}</div>}
 
-        {active === "model" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:14}}><section className="panel"><h3><BrainCircuit size={17} style={{display:"inline",marginRight:8}}/>Dataset workspace</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>学習用テキストを編集できます。現段階ではブラウザ内の入力領域のみで、学習処理は次の段階で実装します。</p><textarea className="field" rows={10} value={dataset} onChange={e => setDataset(e.target.value)}/><div className="status-line"><span>{dataset.length} characters</span><span>Local draft</span></div></section><section className="panel"><h3>Training roadmap</h3><div className="info"><strong>Stage A · Small model</strong><span>小さな文字予測モデルを自作して学習・評価。</span></div><div className="info" style={{marginTop:9}}><strong>Stage B · Language model</strong><span>公開済みの小型ベースモデルを使い、独自データで追加学習する方法を検討。</span></div><p className="muted" style={{fontSize:11,lineHeight:1.7,marginTop:14}}>大規模モデルのゼロからの学習には高性能GPUと大量の計算資源が必要です。無料方針では小型モデルから始めます。</p></section></div>}
+        {active === "model" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:14}}><section className="panel"><h3><BrainCircuit size={17} style={{display:"inline",marginRight:8}}/>Dataset workspace</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>1行を1つの文章として入力します。日本語も利用できます。データセットはこのブラウザに保存され、外部サーバーには送信されません。</p><textarea className="field" rows={12} value={dataset} onChange={e => updateDataset(e.target.value)}/><div className="status-line"><span>{Array.from(dataset).length} characters · {dataset.split(/\r?\n/).filter(line => line.trim()).length} lines</span><span>Browser storage</span></div><div className="row" style={{marginTop:13}}><button className="primary" style={{marginTop:0}} onClick={exportDataset}><Download size={14} style={{display:"inline",marginRight:6}}/>Export .txt</button><button className="primary" style={{marginTop:0}} onClick={() => fileInputRef.current?.click()}><Upload size={14} style={{display:"inline",marginRight:6}}/>Import .txt</button><input ref={fileInputRef} type="file" accept=".txt,text/plain" hidden onChange={e => importDataset(e.target.files?.[0])}/><button className="primary" style={{marginTop:0}} onClick={() => updateDataset("")}><Trash2 size={14} style={{display:"inline",marginRight:6}}/>Clear</button></div></section><section className="panel"><h3>Train your tiny model</h3><p className="muted" style={{fontSize:12,lineHeight:1.8}}>入力した文章から「2文字の並びの次に出やすい文字」を数える文字単位の統計モデルを学習します。大規模AIの追加学習ではなく、仕組みを理解するための小型モデルです。</p><button className="primary" style={{marginTop:4}} onClick={trainModel} disabled={dataset.trim().length < 30}><Play size={14} style={{display:"inline",marginRight:6}}/>Train model</button>{trainingStatus && <p className="model-progress" style={{marginTop:12,borderRadius:8}}>{trainingStatus}</p>}{trainingError && <p className="model-error" style={{marginTop:12,borderRadius:8}}>{trainingError}</p>}{tinyModel && <><div className="section-title">MODEL METRICS</div><div className="info-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}}><div className="info"><strong>{tinyModel.characters}</strong><span>Training characters</span></div><div className="info"><strong>{tinyModel.vocabulary}</strong><span>Unique characters</span></div><div className="info"><strong>{tinyModel.contexts}</strong><span>Learned contexts</span></div><div className="info"><strong>{tinyModel.accuracy}%</strong><span>In-training next-char match</span></div></div><p className="muted" style={{fontSize:10,marginTop:10}}>学習日時: {tinyModel.trainedAt} · 一致率は学習データ上の簡易指標で、未知の文章への性能を示すものではありません。</p><div className="section-title">GENERATE SAMPLE</div><label className="muted" style={{fontSize:11}}>Starting text</label><input className="field" value={seed} onChange={e => setSeed(e.target.value)} style={{marginTop:6}}/><div className="row" style={{marginTop:9}}><input className="field" type="number" min="10" max="500" value={sampleLength} onChange={e => setSampleLength(e.target.value)} style={{maxWidth:110}}/><button className="primary" style={{marginTop:0}} onClick={generateSample}><Play size={14} style={{display:"inline",marginRight:6}}/>Generate</button><button className="primary" style={{marginTop:0}} onClick={() => {setGeneratedSample("");setTrainingError("");}}><RotateCcw size={14}/></button></div>{generatedSample && <pre style={{marginTop:12}}>{generatedSample}</pre>}</>}</section></div>}
 
-        {active === "settings" && <div className="panel"><h3>Privacy & runtime</h3><div className="status-line"><span>Paid AI API</span><strong>Disabled</strong></div><div className="status-line"><span>Browser inference</span><strong>{modelStatus === "ready" ? "Ready" : "Available"}</strong></div><div className="status-line"><span>Cloud data storage</span><strong>Not configured</strong></div><p className="muted" style={{fontSize:12,lineHeight:1.8,marginTop:18}}>モデルファイルはHugging Faceから取得し、推論はブラウザ内で行います。会話内容を保存するサーバーは設定していません。</p></div>}
-        <footer className="muted" style={{fontSize:10,marginTop:32}}>ZENO AI · EARLY DEVELOPMENT BUILD · 0.2.0</footer>
+        {active === "settings" && <div className="panel"><h3>Privacy & runtime</h3><div className="status-line"><span>Paid AI API</span><strong>Disabled</strong></div><div className="status-line"><span>Browser inference</span><strong>{modelStatus === "ready" ? "Ready" : "Available"}</strong></div><div className="status-line"><span>Dataset storage</span><strong>Browser localStorage</strong></div><div className="status-line"><span>Cloud data storage</span><strong>Not configured</strong></div><p className="muted" style={{fontSize:12,lineHeight:1.8,marginTop:18}}>AI ChatとAgentはHugging Faceからモデルを取得し、推論はブラウザ内で行います。Model Labのデータセットと小型モデルはこのブラウザ内に保存されます。ブラウザデータを消去すると保存内容も消える場合があります。</p></div>}
+        <footer className="muted" style={{fontSize:10,marginTop:32}}>ZENO AI · EARLY DEVELOPMENT BUILD · 0.3.0</footer>
       </main>
     </div>
   );
