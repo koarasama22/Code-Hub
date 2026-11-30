@@ -34,8 +34,6 @@ function trainTinyModel(source: string): TinyModel {
   const transitions: Record<string, Record<string, number>> = {};
   const frequencies: Record<string, number> = {};
   let total = 0;
-  let correct = 0;
-  let tested = 0;
   for (const line of lines) {
     const chars = Array.from(line);
     for (let i = 0; i < chars.length; i++) {
@@ -46,10 +44,18 @@ function trainTinyModel(source: string): TinyModel {
         const context = chars[i - 2] + chars[i - 1];
         const bucket = transitions[context] || (transitions[context] = {});
         bucket[char] = (bucket[char] || 0) + 1;
-        const best = Object.entries(bucket).sort((a, b) => b[1] - a[1])[0]?.[0];
-        if (best === char) correct++;
-        tested++;
       }
+    }
+  }
+  let correct = 0;
+  let tested = 0;
+  for (const line of lines) {
+    const chars = Array.from(line);
+    for (let i = 2; i < chars.length; i++) {
+      const bucket = transitions[chars[i - 2] + chars[i - 1]];
+      const best = Object.entries(bucket || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (best === chars[i]) correct++;
+      tested++;
     }
   }
   return {
@@ -240,10 +246,15 @@ export default function Home() {
         "危険な作業、違法行為、他人のデータへの無断アクセスは提案しないでください。",
         "目標: " + goal
       ].join("\n");
-      const result = await generator(instruction, { max_new_tokens: 280, temperature: 0.35 });
-      const raw = String(result?.[0]?.generated_text || "");
-      const lines = raw.split(/\r?\n/).map((line: string) => line.replace(/^\s*(?:[-*•]|\d+[.)、:]?)\s*/, "").trim()).filter((line: string) => line.length > 3);
-      const steps = lines.slice(-8).map((text: string) => ({ text, done: false }));
+      const result = await generator([
+        { role: "system", content: "あなたはZENO AI Agentです。日本語で、具体的で安全な作業計画を作成してください。各手順は必ず番号付きで1行ずつ出力し、前置きは不要です。" },
+        { role: "user", content: instruction }
+      ], { max_new_tokens: 280, temperature: 0.35 });
+      const generated = result?.[0]?.generated_text;
+      const raw = Array.isArray(generated) ? String(generated[generated.length - 1]?.content || "") : String(generated || "");
+      const numbered = raw.split(/\r?\n/).map((line: string) => line.match(/^\s*\d+[.)、:]\s*(.+)$/)?.[1]?.trim()).filter((line: string | undefined): line is string => Boolean(line && line.length > 3));
+      const fallback = raw.split(/\r?\n/).map((line: string) => line.replace(/^\s*(?:[-*•])\s*/, "").trim()).filter((line: string) => line.length > 3 && !line.includes("あなたはZENO AI"));
+      const steps = (numbered.length ? numbered : fallback).slice(0, 8).map((text: string) => ({ text, done: false }));
       if (!steps.length) throw new Error("計画を読み取れませんでした。もう一度実行してください。");
       setAgentSteps(steps);
       setAgentStatus("計画を作成しました。内容を確認し、終わった手順にチェックしてください。");
