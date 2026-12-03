@@ -9,3 +9,4 @@ revoke all on public.devices from anon,authenticated;
 revoke all on public.messages from anon,authenticated;
 create or replace function public.delete_expired_messages() returns bigint language plpgsql security definer set search_path=public as $$ declare n bigint; begin delete from public.messages where expires_at<=now(); get diagnostics n=row_count; return n; end; $$;
 revoke all on function public.delete_expired_messages() from public,anon,authenticated;
+grant execute on function public.delete_expired_messages() to service_role;
