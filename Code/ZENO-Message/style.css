@@ -45,3 +45,16 @@ input::placeholder,textarea::placeholder{color:#65748c}
 .device-help{margin:18px 0 0}
 footer{display:flex;justify-content:space-between;font-size:10px;padding:24px 2px 35px}
 @media(max-width:600px){.shell{width:min(100% - 24px,900px)}.topbar{height:68px}.status{font-size:8px}.intro{padding:48px 0 28px}.panel{padding:22px 17px}.tabs{padding:10px 8px}.tab{padding:10px 11px;font-size:12px}footer{gap:12px;flex-direction:column}}
+
+.primary:enabled{cursor:pointer;opacity:1;background:linear-gradient(120deg,#5488d8,#4968bd);color:#fff;box-shadow:0 8px 24px #456fba33}
+.primary:enabled:hover{filter:brightness(1.12)}
+.notice[data-type="success"]{color:#82dfc1}
+.notice[data-type="error"]{color:#ff9b9b}
+.device-code{font-family:ui-monospace,monospace;letter-spacing:1px}
+.copy-code{margin-left:auto;border:1px solid #385477;background:#1a2c45;color:#cfe2ff;border-radius:8px;padding:8px 12px;cursor:pointer}
+.message-list{display:grid;gap:12px}
+.message-card{background:#0c1525;border:1px solid var(--line);border-radius:12px;padding:17px}
+.message-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#a9c5eb;font-size:11px}
+.message-meta time,.message-card small{color:var(--muted);font-size:10px}
+.message-card p{white-space:normal;overflow-wrap:anywhere;line-height:1.8;font-size:14px;margin:15px 0}
+#register-device{cursor:pointer;opacity:1;color:#fff}
