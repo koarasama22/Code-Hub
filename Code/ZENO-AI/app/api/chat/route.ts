@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
 
     const text = typeof result.output_text === "string"
       ? result.output_text
-      : (result.output || []).flatMap((item: any) => item.content || []).filter((item: any) => item.type === "output_text").map((item: any) => item.text).join("\\n");
+      : (result.output || []).flatMap((item: any) => item.content || []).filter((item: any) => item.type === "output_text").map((item: any) => item.text).join("\n");
 
     return NextResponse.json({ text });
   } catch (error) {
