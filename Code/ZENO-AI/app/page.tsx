@@ -252,7 +252,7 @@ export default function Home() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "OpenAI APIへの接続に失敗しました。");
         const raw = String(data.text || "");
-        const steps = raw.split(/\\r?\\n/).map((line: string) => line.match(/^\\s*\\d+[.)、:]\\s*(.+)$/)?.[1]?.trim()).filter((line: string | undefined): line is string => Boolean(line && line.length > 3)).slice(0, 8).map((text: string) => ({ text, done: false }));
+        const steps = raw.split(/\r?\n/).map((line: string) => line.match(/^\s*\d+[.)、:]\s*(.+)$/)?.[1]?.trim()).filter((line: string | undefined): line is string => Boolean(line && line.length > 3)).slice(0, 8).map((text: string) => ({ text, done: false }));
         if (!steps.length) throw new Error("計画を読み取れませんでした。もう一度実行してください。");
         setAgentSteps(steps);
         setAgentStatus("OpenAI APIで計画を作成しました。内容を確認してください。");
