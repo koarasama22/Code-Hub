@@ -220,22 +220,6 @@ footer {
   font-size:.85rem;
 }
 
-/* アプリ起動画面 */
-#app-screen {
-  position:fixed;
-  inset:0;
-  z-index:100;
-  background:#08080d;
-  display:none;
-  flex-direction:column;
-}
-#app-screen.active {display:flex}
-.app-frame {
-  flex:1;
-  width:100%;
-  border:0;
-  background:white;
-}
 @media(max-width:600px) {
   .container {padding:1.25rem 1rem 3rem}
   .category-grid {grid-template-columns:repeat(2,1fr)}
@@ -336,17 +320,6 @@ footer {
 
 </div>
 
-<!-- アプリ画面 -->
-<section id="app-screen">
-  <iframe
-    class="app-frame"
-    id="app-frame"
-    title="ZENO CODE HUB App"
-    allow="autoplay; camera; microphone; display-capture; clipboard-read; clipboard-write; fullscreen"
-    allowfullscreen>
-  </iframe>
-</section>
-
 <script>
 const items = [
 {title:"2048",desc:"クラシックな数字合わせパズル。矢印キーでスライドして2048を目指そう。",path:"Code/2048_game/2048_game.html",icon:"🔢",category:"puzzle",tags:["パズル","数字"]},
@@ -395,10 +368,8 @@ tool:"ツール"
 
 const categoryScreen = document.getElementById("category-screen");
 const listScreen = document.getElementById("list-screen");
-const appScreen = document.getElementById("app-screen");
 const grid = document.getElementById("grid");
 const searchInput = document.getElementById("search");
-const appFrame = document.getElementById("app-frame");
 
 let currentCategory = "all";
 let currentFilter = "all";
@@ -413,16 +384,6 @@ Object.keys(categoryNames).forEach(category => {
 
   document.getElementById("count-" + category).textContent = count + "作品";
 });
-
-function showScreen(screen) {
-  categoryScreen.classList.remove("active");
-  listScreen.classList.remove("active");
-  appScreen.classList.remove("active");
-
-  if (screen === "category") categoryScreen.classList.add("active");
-  if (screen === "list") listScreen.classList.add("active");
-  if (screen === "app") appScreen.classList.add("active");
-}
 
 function categoryLabel(category) {
   return categoryNames[category] || category;
@@ -508,40 +469,8 @@ function render() {
 }
 
 function launchApp(item) {
-  appFrame.src = item.path;
-
-  history.pushState({
-    screen:"app",
-    title:item.title,
-    path:item.path
-  }, "");
-
-  showScreen("app");
+  window.open(item.path, "_blank", "noopener,noreferrer");
 }
-
-function closeApp() {
-  appFrame.src = "about:blank";
-  showScreen("list");
-}
-
-window.addEventListener("popstate", event => {
-  const state = event.state;
-
-  if (state && state.screen === "app") {
-    showScreen("app");
-    return;
-  }
-
-  if (state && state.screen === "list") {
-    closeApp();
-    return;
-  }
-
-  closeApp();
-  showScreen("category");
-});
-
-history.replaceState({screen:"category"}, "");
 
 render();
 </script>
