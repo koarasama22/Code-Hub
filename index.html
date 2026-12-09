@@ -385,6 +385,15 @@ Object.keys(categoryNames).forEach(category => {
   document.getElementById("count-" + category).textContent = count + "作品";
 });
 
+function showScreen(screen) {
+  categoryScreen.classList.toggle("active", screen === "category");
+  listScreen.classList.toggle("active", screen === "list");
+}
+
+window.addEventListener("popstate", () => {
+  showScreen("category");
+});
+
 function categoryLabel(category) {
   return categoryNames[category] || category;
 }
