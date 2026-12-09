@@ -1,621 +1,586 @@
+```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Code Collection — 全部ここから動かせる</title>
-  <link rel="icon" type="image/png" href="design.png">
-  <style>
-    :root {
-      --bg: #0f0f13;
-      --card: #1a1a24;
-      --card-hover: #242433;
-      --accent: #7c5cff;
-      --accent2: #00d4ff;
-      --text: #f0f0f5;
-      --muted: #8888a0;
-      --border: #2a2a3a;
-      --game: #ff6b6b;
-      --tool: #4ecdc4;
-      --racing: #ffe66d;
-      --puzzle: #a78bfa;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZENO CODE HUB</title>
+<link rel="icon" type="image/png" href="design.png">
+<style>
+:root {
+  --bg:#0f0f13;
+  --card:#1a1a24;
+  --hover:#242433;
+  --accent:#7c5cff;
+  --accent2:#00d4ff;
+  --text:#f0f0f5;
+  --muted:#8888a0;
+  --border:#2a2a3a;
+  --game:#ff6b6b;
+  --tool:#4ecdc4;
+  --racing:#ffe66d;
+  --puzzle:#a78bfa;
+}
+* {box-sizing:border-box;margin:0;padding:0}
+body {
+  font-family:"Segoe UI","Hiragino Sans",Meiryo,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+}
+body::before {
+  content:"";
+  position:fixed;
+  inset:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% -20%,rgba(124,92,255,.15),transparent),
+    radial-gradient(ellipse 60% 40% at 80% 100%,rgba(0,212,255,.1),transparent);
+  pointer-events:none;
+  z-index:0;
+}
+button,input {font:inherit}
+button {cursor:pointer}
+.container {
+  position:relative;
+  z-index:1;
+  max-width:1200px;
+  margin:auto;
+  padding:2rem 1.25rem 4rem;
+}
+header {text-align:center;margin-bottom:2rem}
+h1 {
+  font-size:clamp(2rem,5vw,3rem);
+  font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.subtitle {color:var(--muted);margin-top:.5rem}
+.stats {
+  display:flex;
+  justify-content:center;
+  gap:1rem;
+  margin-top:1.2rem;
+  flex-wrap:wrap;
+}
+.stat {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:.6rem 1.2rem;
+  font-size:.9rem;
+}
+.stat strong {color:var(--accent2)}
+.screen {display:none}
+.screen.active {display:block}
+.category-heading {
+  text-align:center;
+  margin:3rem 0 2rem;
+}
+.category-heading h2 {font-size:1.7rem}
+.category-heading p {color:var(--muted);margin-top:.5rem}
+.category-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  gap:1rem;
+}
+.category-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:18px;
+  padding:2rem 1.2rem;
+  color:var(--text);
+  text-align:center;
+  transition:.2s;
+}
+.category-card:hover {
+  transform:translateY(-5px);
+  background:var(--hover);
+  border-color:var(--accent);
+}
+.category-icon {font-size:2.8rem;margin-bottom:1rem}
+.category-card h3 {font-size:1.15rem}
+.category-card p {
+  color:var(--muted);
+  font-size:.85rem;
+  margin-top:.5rem;
+}
+.category-count {
+  display:inline-block;
+  margin-top:1rem;
+  color:var(--accent2);
+  font-size:.8rem;
+}
+.back-button {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:.65rem 1rem;
+  color:var(--text);
+  margin-bottom:1.5rem;
+  transition:.2s;
+}
+.back-button:hover {
+  border-color:var(--accent);
+  background:var(--hover);
+}
+.controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.75rem;
+  margin-bottom:1.75rem;
+  align-items:center;
+}
+.search-box {flex:1;min-width:200px}
+.search-box input {
+  width:100%;
+  padding:.8rem 1rem;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  color:var(--text);
+  outline:none;
+}
+.search-box input:focus {border-color:var(--accent)}
+.filters {display:flex;gap:.5rem;flex-wrap:wrap}
+.filter-btn {
+  padding:.5rem 1rem;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:999px;
+  color:var(--muted);
+}
+.filter-btn.active {
+  background:var(--accent);
+  color:white;
+  border-color:var(--accent);
+}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:1.25rem;
+}
+.card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:1.4rem;
+  display:flex;
+  flex-direction:column;
+  color:inherit;
+  text-decoration:none;
+  position:relative;
+  overflow:hidden;
+  cursor:pointer;
+  transition:.2s;
+}
+.card:hover {
+  transform:translateY(-4px);
+  background:var(--hover);
+  border-color:var(--accent);
+}
+.card::after {
+  content:"";
+  position:absolute;
+  top:0;left:0;right:0;
+  height:3px;
+  background:var(--tag-color,var(--accent));
+}
+.card[data-category="game"] {--tag-color:var(--game)}
+.card[data-category="tool"] {--tag-color:var(--tool)}
+.card[data-category="racing"] {--tag-color:var(--racing)}
+.card[data-category="puzzle"] {--tag-color:var(--puzzle)}
+.card-icon {font-size:2rem;margin-bottom:.75rem}
+.card-title {font-size:1.15rem;font-weight:700}
+.card-desc {
+  color:var(--muted);
+  font-size:.88rem;
+  margin:.4rem 0 1rem;
+  flex:1;
+}
+.card-tag {
+  display:inline-block;
+  align-self:flex-start;
+  font-size:.72rem;
+  font-weight:600;
+  padding:.25rem .6rem;
+  border-radius:6px;
+  background:color-mix(in srgb,var(--tag-color) 20%,transparent);
+  color:var(--tag-color);
+}
+.empty {
+  grid-column:1/-1;
+  text-align:center;
+  padding:3rem;
+  color:var(--muted);
+}
+footer {
+  text-align:center;
+  margin-top:3rem;
+  color:var(--muted);
+  font-size:.85rem;
+}
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-    }
-
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background:
-        radial-gradient(ellipse 80% 50% at 20% -20%, rgba(124, 92, 255, 0.15), transparent),
-        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(0, 212, 255, 0.1), transparent);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    .container {
-      position: relative;
-      z-index: 1;
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 2rem 1.25rem 4rem;
-    }
-
-    header {
-      text-align: center;
-      margin-bottom: 2.5rem;
-    }
-
-    h1 {
-      font-size: clamp(1.8rem, 5vw, 2.8rem);
-      font-weight: 800;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 0.5rem;
-    }
-
-    .subtitle {
-      color: var(--muted);
-      font-size: 1.05rem;
-    }
-
-    .stats {
-      display: flex;
-      gap: 1.5rem;
-      justify-content: center;
-      margin-top: 1.25rem;
-      flex-wrap: wrap;
-    }
-
-    .stat {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.6rem 1.2rem;
-      font-size: 0.9rem;
-    }
-
-    .stat strong {
-      color: var(--accent2);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1.75rem;
-      align-items: center;
-    }
-
-    .search-box {
-      flex: 1;
-      min-width: 200px;
-      position: relative;
-    }
-
-    .search-box input {
-      width: 100%;
-      padding: 0.75rem 1rem 0.75rem 2.5rem;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      color: var(--text);
-      font-size: 1rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    .search-box input:focus {
-      border-color: var(--accent);
-    }
-
-    .search-box::before {
-      content: "🔍";
-      position: absolute;
-      left: 0.9rem;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 0.95rem;
-      opacity: 0.7;
-    }
-
-    .filters {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .filter-btn {
-      padding: 0.5rem 1rem;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      color: var(--muted);
-      font-size: 0.85rem;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .filter-btn:hover {
-      border-color: var(--accent);
-      color: var(--text);
-    }
-
-    .filter-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: white;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 1.25rem;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.4rem;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.2s, background 0.2s, border-color 0.2s;
-      text-decoration: none;
-      color: inherit;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .card:hover {
-      transform: translateY(-4px);
-      background: var(--card-hover);
-      border-color: var(--accent);
-    }
-
-    .card::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: var(--tag-color, var(--accent));
-      opacity: 0.8;
-    }
-
-    .card-icon {
-      font-size: 2rem;
-      margin-bottom: 0.75rem;
-    }
-
-    .card-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-bottom: 0.35rem;
-    }
-
-    .card-desc {
-      color: var(--muted);
-      font-size: 0.88rem;
-      flex: 1;
-      margin-bottom: 1rem;
-    }
-
-    .card-tag {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 0.25rem 0.6rem;
-      border-radius: 6px;
-      background: color-mix(in srgb, var(--tag-color) 20%, transparent);
-      color: var(--tag-color);
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-
-    .card[data-category="game"] { --tag-color: var(--game); }
-    .card[data-category="tool"] { --tag-color: var(--tool); }
-    .card[data-category="racing"] { --tag-color: var(--racing); }
-    .card[data-category="puzzle"] { --tag-color: var(--puzzle); }
-
-    .hidden {
-      display: none !important;
-    }
-
-    footer {
-      text-align: center;
-      margin-top: 3rem;
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-    @media (max-width: 600px) {
-      .container { padding: 1.25rem 1rem 3rem; }
-      .grid { grid-template-columns: 1fr; }
-    }
-  </style>
+/* アプリ起動画面 */
+#app-screen {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  background:#08080d;
+  display:none;
+  flex-direction:column;
+}
+#app-screen.active {display:flex}
+.app-header {
+  height:54px;
+  min-height:54px;
+  background:#151520;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:1rem;
+  padding:0 .9rem;
+}
+.app-back {
+  background:#29283a;
+  border:1px solid #45415f;
+  color:white;
+  border-radius:8px;
+  padding:.45rem .85rem;
+}
+.app-back:hover {background:var(--accent)}
+.app-title {
+  font-weight:700;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.app-frame {
+  flex:1;
+  width:100%;
+  border:0;
+  background:white;
+}
+@media(max-width:600px) {
+  .container {padding:1.25rem 1rem 3rem}
+  .category-grid {grid-template-columns:repeat(2,1fr)}
+  .category-card {padding:1.5rem .6rem}
+  .category-icon {font-size:2.2rem}
+  .grid {grid-template-columns:1fr}
+  .controls {flex-direction:column;align-items:stretch}
+}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Code Collection</h1>
-      <p class="subtitle">たくさんのゲーム＆ツールを1箇所からすぐ起動</p>
-      <div class="stats">
-        <div class="stat">全 <strong id="total-count">0</strong> 作品</div>
-        <div class="stat">表示中 <strong id="visible-count">0</strong></div>
-      </div>
-    </header>
 
-    <div class="controls">
-      <div class="search-box">
-        <input type="search" id="search" placeholder="名前や説明で検索..." autocomplete="off" />
-      </div>
-      <div class="filters">
-        <button class="filter-btn active" data-filter="all">すべて</button>
-        <button class="filter-btn" data-filter="game">ゲーム</button>
-        <button class="filter-btn" data-filter="puzzle">パズル</button>
-        <button class="filter-btn" data-filter="racing">レーシング</button>
-        <button class="filter-btn" data-filter="tool">ツール</button>
-      </div>
-    </div>
+<div class="container">
 
-    <div class="grid" id="grid">
-      <!-- Cards injected by JS -->
-    </div>
+<header>
+  <h1>ZENO CODE HUB</h1>
+  <p class="subtitle">すべてのゲームとツールを、ここから。</p>
+  <div class="stats">
+    <div class="stat">全 <strong id="total-count">0</strong> 作品</div>
+    <div class="stat">表示中 <strong id="visible-count">0</strong></div>
+  </div>
+</header>
 
-    <footer>
-      <p>ローカルで開いています。各作品は新しいタブで起動します。</p>
-    </footer>
+<!-- カテゴリー選択 -->
+<section id="category-screen" class="screen active">
+  <div class="category-heading">
+    <h2>何を起動しますか？</h2>
+    <p>カテゴリーを選択してください。</p>
   </div>
 
-  <script>
-    const items = [
-      {
-        title: "2048",
-        desc: "クラシックな数字合わせパズル。矢印キーでスライドして2048を目指そう。",
-        path: "Code/2048_game/2048_game.html",
-        icon: "🔢",
-        category: "puzzle",
-        tags: ["パズル", "数字"]
-      },
-      {
-        title: "Snake",
-        desc: "古典的なスネークゲーム。食べて長くなり、自分にぶつからないように。",
-        path: "Code/snake/index.html",
-        icon: "🐍",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Sokoban",
-        desc: "箱押しパズルの名作。すべての箱を目標位置に運ぼう。",
-        path: "Code/sokoban/index.html",
-        icon: "📦",
-        category: "puzzle",
-        tags: ["パズル"]
-      },
-      {
-        title: "Bee Kind",
-        desc: "蜂になって花から花へ飛ぶアクションパズル。",
-        path: "Code/bee-kind/index.html",
-        icon: "🐝",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Block Dodge",
-        desc: "落ちてくるブロックをかわし続けるシンプルな回避ゲーム。",
-        path: "Code/block-dodge/block-dodge.html",
-        icon: "⬜",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Bounce Back",
-        desc: "ボールを跳ね返して進むプラットフォーム風ゲーム。",
-        path: "Code/bounce-back/index.html",
-        icon: "🏀",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Tower Game",
-        desc: "ブロックを積み上げて高い塔を作るバランスゲーム。",
-        path: "Code/tower-game/index.html",
-        icon: "🏗️",
-        category: "game",
-        tags: ["バランス"]
-      },
-      {
-        title: "The Unavoidable",
-        desc: "避けられない運命？ユニークな体験型ゲーム。",
-        path: "Code/the-unavoidable/index.html",
-        icon: "🌀",
-        category: "game",
-        tags: ["体験"]
-      },
-      {
-        title: "Death Game",
-        desc: "デスゲーム風のインタラクティブな体験。",
-        path: "Code/death-game/index.html",
-        icon: "💀",
-        category: "game",
-        tags: ["体験"]
-      },
-      {
-        title: "Escape from Death Hole",
-        desc: "デスホールから脱出するアクションゲーム。",
-        path: "Code/escape-from-death-hole/index.html",
-        icon: "🕳️",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Space Huggers",
-        desc: "スペースをテーマにしたユニークなゲーム。",
-        path: "Code/SpaceHuggers-main/index.html",
-        icon: "🚀",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Black Hole Square",
-        desc: "ブラックホールと四角形をモチーフにしたゲーム。",
-        path: "Code/black-hole-square/index.html",
-        icon: "⬛",
-        category: "game",
-        tags: ["アクション"]
-      },
-      {
-        title: "Bingo",
-        desc: "シンプルなビンゴゲーム。パーティーに最適。",
-        path: "Code/bingo/bingo.html",
-        icon: "🎱",
-        category: "game",
-        tags: ["パーティー"]
-      },
-      {
-        title: "Charades",
-        desc: "ジェスチャーゲーム「チャーレーズ」用のツール。",
-        path: "Code/charades/charades.html",
-        icon: "🎭",
-        category: "game",
-        tags: ["パーティー"]
-      },
-      {
-        title: "Telephone Game",
-        desc: "伝言ゲームをオンラインで楽しめるツール。",
-        path: "Code/telephone-game/telephone-game.html",
-        icon: "📞",
-        category: "game",
-        tags: ["パーティー"]
-      },
-      {
-        title: "Werewolf Role",
-        desc: "人狼ゲームの役職割り当てツール。",
-        path: "Code/werewolf-role/werewolf-role.html",
-        icon: "🐺",
-        category: "tool",
-        tags: ["パーティー", "ツール"]
-      },
-      {
-        title: "Dante",
-        desc: "ダンテ関連のインタラクティブ作品。",
-        path: "Code/dante/index.html",
-        icon: "📖",
-        category: "game",
-        tags: ["体験"]
-      },
-      {
-        title: "HexGL",
-        desc: "本格的な3D未来型レーシングゲーム。WebGL製の本格作。",
-        path: "Code/HexGL/index.html",
-        icon: "🏎️",
-        category: "racing",
-        tags: ["3D", "レーシング"]
-      },
-      {
-        title: "Fake Racer",
-        desc: "クラシックな疑似3Dレーシングゲーム。OutRun風。",
-        path: "Code/fake-racer/index.html",
-        icon: "🏁",
-        category: "racing",
-        tags: ["レーシング"]
-      },
-      {
-        title: "Music Player",
-        desc: "シンプルで使いやすい音楽プレイヤー。",
-        path: "Code/music-player/music-player.html",
-        icon: "🎵",
-        category: "tool",
-        tags: ["音楽"]
-      },
-      {
-        title: "Metronome",
-        desc: "練習に便利なメトロノーム。",
-        path: "Code/Metronome/Metronome.html",
-        icon: "⏱️",
-        category: "tool",
-        tags: ["音楽"]
-      },
-      {
-        title: "TTS Reader",
-        desc: "テキストを音声で読み上げるツール。",
-        path: "Code/tts-reader/tts-reader.html",
-        icon: "🗣️",
-        category: "tool",
-        tags: ["音声"]
-      },
-      {
-        title: "MP3 Cover Embedder",
-        desc: "MP3ファイルにカバー画像を埋め込むツール。",
-        path: "Code/mp3-cover-embedder/mp3-cover-embedder.html",
-        icon: "🖼️",
-        category: "tool",
-        tags: ["音楽"]
-      },
-      {
-        title: "Live Studio",
-        desc: "ライブ配信用のシンプルなスタジオツール。",
-        path: "Code/live-studio/live-studio.html",
-        icon: "📡",
-        category: "tool",
-        tags: ["配信"]
-      },
-      {
-        title: "Tally Recorder",
-        desc: "カウントや集計を記録するツール。",
-        path: "Code/tally-recorder/tally-recorder.html",
-        icon: "📊",
-        category: "tool",
-        tags: ["記録"]
-      },
-      {
-        title: "URL opener",
-        desc: "Web内でWebを開きます。",
-        path: "Code/URL opener/index.html",
-        icon: "🛜",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Loading",
-        desc: "読み込みます",
-        path: "Code/Loading/index.html",
-        icon: "↻",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Encryption and Recovery",
-        desc: "暗号化と復元を行うツール。",
-        path: "Code/Encryption and Recovery/Encryption and Recovery.html",
-        icon: "🔐",
-        category: "tool",
-        tags: ["セキュリティ"]
-      },
-      {
-        title: "Mouse and Keyboard Recycling",
-        desc: "キーボードとマイスを回収するツール。",
-        path: "Code/Mouse and Keyboard Recycling/index.html",
-        icon: "🪢",
-        category: "tool",
-        tags: ["セキュリティ"]
-     },
-     {
-        title: "Webcam Recording",
-        desc: "Webカメラの音声をmp3で保存する。",
-        path: "Code/Webcam Recording/index.html",
-        icon: "📹",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Camera OCR",
-        desc: "カメラの文字をテキスト化する。",
-        path: "Code/Camera OCR/index.html",
-        icon: "📷",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Blue Screen",
-        desc: "ダミーブルースクリーンです。",
-        path: "Code/Blue Screen/Blue Screen.html",
-        icon: "🟦",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Black-Shutdown",
-        desc: "背景が黒色のダミーシャットダウンです。",
-        path: "Code/Shutdown/Black-Shutdown.html",
-        icon: "🔚",
-        category: "tool",
-        tags: ["ツール"]
-      },
-      {
-        title: "Blue-Shutdown",
-        desc: "背景が青色のダミーシャットダウンです。",
-        path: "Code/Shutdown/Blue-Shutdown.html",
-        icon: "🔚",
-        category: "tool",
-        tags: ["ツール"]
-      },
-    ];
+  <div class="category-grid">
+    <button class="category-card" data-category="all">
+      <div class="category-icon">▦</div>
+      <h3>すべて</h3>
+      <p>すべての作品を表示</p>
+      <span class="category-count" id="count-all"></span>
+    </button>
 
-    const grid = document.getElementById("grid");
-    const searchInput = document.getElementById("search");
-    const filterBtns = document.querySelectorAll(".filter-btn");
-    const totalCountEl = document.getElementById("total-count");
-    const visibleCountEl = document.getElementById("visible-count");
+    <button class="category-card" data-category="game">
+      <div class="category-icon">🎮</div>
+      <h3>ゲーム</h3>
+      <p>ゲーム作品</p>
+      <span class="category-count" id="count-game"></span>
+    </button>
 
-    let currentFilter = "all";
-    let currentSearch = "";
+    <button class="category-card" data-category="puzzle">
+      <div class="category-icon">🧩</div>
+      <h3>パズル</h3>
+      <p>頭脳・思考ゲーム</p>
+      <span class="category-count" id="count-puzzle"></span>
+    </button>
 
-    totalCountEl.textContent = items.length;
+    <button class="category-card" data-category="racing">
+      <div class="category-icon">🏎️</div>
+      <h3>レーシング</h3>
+      <p>レースゲーム</p>
+      <span class="category-count" id="count-racing"></span>
+    </button>
 
-    function render() {
-      const filtered = items.filter(item => {
-        const matchFilter = currentFilter === "all" || item.category === currentFilter;
-        const q = currentSearch.toLowerCase();
-        const matchSearch = !q ||
-          item.title.toLowerCase().includes(q) ||
-          item.desc.toLowerCase().includes(q) ||
-          (item.tags && item.tags.some(t => t.toLowerCase().includes(q)));
-        return matchFilter && matchSearch;
-      });
+    <button class="category-card" data-category="tool">
+      <div class="category-icon">🛠️</div>
+      <h3>ツール</h3>
+      <p>便利なWebツール</p>
+      <span class="category-count" id="count-tool"></span>
+    </button>
+  </div>
+</section>
 
-      visibleCountEl.textContent = filtered.length;
+<!-- 作品一覧 -->
+<section id="list-screen" class="screen">
+  <button class="back-button" id="category-back">← カテゴリー選択に戻る</button>
 
-      grid.innerHTML = filtered.map(item => `
-        <a class="card" href="${item.path}" target="_blank" rel="noopener"
-           data-category="${item.category}">
-          <div class="card-icon">${item.icon}</div>
-          <div class="card-title">${item.title}</div>
-          <div class="card-desc">${item.desc}</div>
-          <span class="card-tag">${categoryLabel(item.category)}</span>
-        </a>
-      `).join("");
-    }
+  <div class="category-heading" style="margin-top:0">
+    <h2 id="list-heading">すべて</h2>
+    <p>起動したい作品を選択してください。</p>
+  </div>
 
-    function categoryLabel(cat) {
-      return {
-        game: "ゲーム",
-        puzzle: "パズル",
-        racing: "レーシング",
-        tool: "ツール"
-      }[cat] || cat;
-    }
+  <div class="controls">
+    <div class="search-box">
+      <input type="search" id="search" placeholder="名前や説明で検索..." autocomplete="off">
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">すべて</button>
+      <button class="filter-btn" data-filter="game">ゲーム</button>
+      <button class="filter-btn" data-filter="puzzle">パズル</button>
+      <button class="filter-btn" data-filter="racing">レーシング</button>
+      <button class="filter-btn" data-filter="tool">ツール</button>
+    </div>
+  </div>
 
-    searchInput.addEventListener("input", e => {
-      currentSearch = e.target.value;
-      render();
+  <div class="grid" id="grid"></div>
+</section>
+
+<footer>
+  <p>ZENO CODE HUB</p>
+  <p>ALL YOUR PROJECTS IN ONE PLACE</p>
+</footer>
+
+</div>
+
+<!-- アプリ画面 -->
+<section id="app-screen">
+  <div class="app-header">
+    <button class="app-back" id="app-back">← 戻る</button>
+    <div class="app-title" id="app-title">Loading...</div>
+  </div>
+  <iframe
+    class="app-frame"
+    id="app-frame"
+    title="ZENO CODE HUB App"
+    allow="autoplay; camera; microphone; display-capture; clipboard-read; clipboard-write; fullscreen"
+    allowfullscreen>
+  </iframe>
+</section>
+
+<script>
+const items = [
+{title:"2048",desc:"クラシックな数字合わせパズル。矢印キーでスライドして2048を目指そう。",path:"Code/2048_game/2048_game.html",icon:"🔢",category:"puzzle",tags:["パズル","数字"]},
+{title:"Snake",desc:"古典的なスネークゲーム。食べて長くなり、自分にぶつからないように。",path:"Code/snake/index.html",icon:"🐍",category:"game",tags:["アクション"]},
+{title:"Sokoban",desc:"箱押しパズルの名作。すべての箱を目標位置に運ぼう。",path:"Code/sokoban/index.html",icon:"📦",category:"puzzle",tags:["パズル"]},
+{title:"Bee Kind",desc:"蜂になって花から花へ飛ぶアクションパズル。",path:"Code/bee-kind/index.html",icon:"🐝",category:"game",tags:["アクション"]},
+{title:"Block Dodge",desc:"落ちてくるブロックをかわし続けるシンプルな回避ゲーム。",path:"Code/block-dodge/block-dodge.html",icon:"⬜",category:"game",tags:["アクション"]},
+{title:"Bounce Back",desc:"ボールを跳ね返して進むプラットフォーム風ゲーム。",path:"Code/bounce-back/index.html",icon:"🏀",category:"game",tags:["アクション"]},
+{title:"Tower Game",desc:"ブロックを積み上げて高い塔を作るバランスゲーム。",path:"Code/tower-game/index.html",icon:"🏗️",category:"game",tags:["バランス"]},
+{title:"The Unavoidable",desc:"避けられない運命？ユニークな体験型ゲーム。",path:"Code/the-unavoidable/index.html",icon:"🌀",category:"game",tags:["体験"]},
+{title:"Death Game",desc:"デスゲーム風のインタラクティブな体験。",path:"Code/death-game/index.html",icon:"💀",category:"game",tags:["体験"]},
+{title:"Escape from Death Hole",desc:"デスホールから脱出するアクションゲーム。",path:"Code/escape-from-death-hole/index.html",icon:"🕳️",category:"game",tags:["アクション"]},
+{title:"Space Huggers",desc:"スペースをテーマにしたユニークなゲーム。",path:"Code/SpaceHuggers-main/index.html",icon:"🚀",category:"game",tags:["アクション"]},
+{title:"Black Hole Square",desc:"ブラックホールと四角形をモチーフにしたゲーム。",path:"Code/black-hole-square/index.html",icon:"⬛",category:"game",tags:["アクション"]},
+{title:"Bingo",desc:"シンプルなビンゴゲーム。パーティーに最適。",path:"Code/bingo/bingo.html",icon:"🎱",category:"game",tags:["パーティー"]},
+{title:"Charades",desc:"ジェスチャーゲーム「チャーレーズ」用のツール。",path:"Code/charades/charades.html",icon:"🎭",category:"game",tags:["パーティー"]},
+{title:"Telephone Game",desc:"伝言ゲームをオンラインで楽しめるツール。",path:"Code/telephone-game/telephone-game.html",icon:"📞",category:"game",tags:["パーティー"]},
+{title:"Werewolf Role",desc:"人狼ゲームの役職割り当てツール。",path:"Code/werewolf-role/werewolf-role.html",icon:"🐺",category:"tool",tags:["パーティー","ツール"]},
+{title:"Dante",desc:"ダンテ関連のインタラクティブ作品。",path:"Code/dante/index.html",icon:"📖",category:"game",tags:["体験"]},
+{title:"HexGL",desc:"本格的な3D未来型レーシングゲーム。WebGL製の本格作。",path:"Code/HexGL/index.html",icon:"🏎️",category:"racing",tags:["3D","レーシング"]},
+{title:"Fake Racer",desc:"クラシックな疑似3Dレーシングゲーム。OutRun風。",path:"Code/fake-racer/index.html",icon:"🏁",category:"racing",tags:["レーシング"]},
+{title:"Music Player",desc:"シンプルで使いやすい音楽プレイヤー。",path:"Code/music-player/music-player.html",icon:"🎵",category:"tool",tags:["音楽"]},
+{title:"Metronome",desc:"練習に便利なメトロノーム。",path:"Code/Metronome/Metronome.html",icon:"⏱️",category:"tool",tags:["音楽"]},
+{title:"TTS Reader",desc:"テキストを音声で読み上げるツール。",path:"Code/tts-reader/tts-reader.html",icon:"🗣️",category:"tool",tags:["音声"]},
+{title:"MP3 Cover Embedder",desc:"MP3ファイルにカバー画像を埋め込むツール。",path:"Code/mp3-cover-embedder/mp3-cover-embedder.html",icon:"🖼️",category:"tool",tags:["音楽"]},
+{title:"Live Studio",desc:"ライブ配信用のシンプルなスタジオツール。",path:"Code/live-studio/live-studio.html",icon:"📡",category:"tool",tags:["配信"]},
+{title:"Tally Recorder",desc:"カウントや集計を記録するツール。",path:"Code/tally-recorder/tally-recorder.html",icon:"📊",category:"tool",tags:["記録"]},
+{title:"URL opener",desc:"Web内でWebを開きます。",path:"Code/URL opener/index.html",icon:"🛜",category:"tool",tags:["ツール"]},
+{title:"Loading",desc:"読み込みます",path:"Code/Loading/index.html",icon:"↻",category:"tool",tags:["ツール"]},
+{title:"Encryption and Recovery",desc:"暗号化と復元を行うツール。",path:"Code/Encryption and Recovery/Encryption and Recovery.html",icon:"🔐",category:"tool",tags:["セキュリティ"]},
+{title:"Mouse and Keyboard Recycling",desc:"キーボードとマウスを回収するツール。",path:"Code/Mouse and Keyboard Recycling/index.html",icon:"🪢",category:"tool",tags:["セキュリティ"]},
+{title:"Webcam Recording",desc:"Webカメラの音声をmp3で保存する。",path:"Code/Webcam Recording/index.html",icon:"📹",category:"tool",tags:["ツール"]},
+{title:"Camera OCR",desc:"カメラの文字をテキスト化する。",path:"Code/Camera OCR/index.html",icon:"📷",category:"tool",tags:["ツール"]},
+{title:"Blue Screen",desc:"ダミーブルースクリーンです。",path:"Code/Blue Screen/Blue Screen.html",icon:"🟦",category:"tool",tags:["ツール"]},
+{title:"Black-Shutdown",desc:"背景が黒色のダミーシャットダウンです。",path:"Code/Shutdown/Black-Shutdown.html",icon:"🔚",category:"tool",tags:["ツール"]},
+{title:"Blue-Shutdown",desc:"背景が青色のダミーシャットダウンです。",path:"Code/Shutdown/Blue-Shutdown.html",icon:"🔚",category:"tool",tags:["ツール"]}
+];
+
+const categoryNames = {
+all:"すべて",
+game:"ゲーム",
+puzzle:"パズル",
+racing:"レーシング",
+tool:"ツール"
+};
+
+const categoryScreen = document.getElementById("category-screen");
+const listScreen = document.getElementById("list-screen");
+const appScreen = document.getElementById("app-screen");
+const grid = document.getElementById("grid");
+const searchInput = document.getElementById("search");
+const appFrame = document.getElementById("app-frame");
+
+let currentCategory = "all";
+let currentFilter = "all";
+let currentSearch = "";
+
+document.getElementById("total-count").textContent = items.length;
+
+Object.keys(categoryNames).forEach(category => {
+  const count = category === "all"
+    ? items.length
+    : items.filter(item => item.category === category).length;
+
+  document.getElementById("count-" + category).textContent = count + "作品";
+});
+
+function showScreen(screen) {
+  categoryScreen.classList.remove("active");
+  listScreen.classList.remove("active");
+  appScreen.classList.remove("active");
+
+  if (screen === "category") categoryScreen.classList.add("active");
+  if (screen === "list") listScreen.classList.add("active");
+  if (screen === "app") appScreen.classList.add("active");
+}
+
+function categoryLabel(category) {
+  return categoryNames[category] || category;
+}
+
+function selectCategory(category) {
+  currentCategory = category;
+  currentFilter = category;
+  currentSearch = "";
+  searchInput.value = "";
+
+  document.getElementById("list-heading").textContent = categoryLabel(category);
+
+  document.querySelectorAll(".filter-btn").forEach(button => {
+    button.classList.toggle("active", button.dataset.filter === category);
+  });
+
+  render();
+  history.pushState({screen:"list"}, "");
+  showScreen("list");
+}
+
+document.querySelectorAll(".category-card").forEach(button => {
+  button.addEventListener("click", () => {
+    selectCategory(button.dataset.category);
+  });
+});
+
+document.getElementById("category-back").addEventListener("click", () => {
+  history.back();
+});
+
+document.querySelectorAll(".filter-btn").forEach(button => {
+  button.addEventListener("click", () => {
+    currentFilter = button.dataset.filter;
+    document.querySelectorAll(".filter-btn").forEach(b => {
+      b.classList.toggle("active", b === button);
     });
-
-    filterBtns.forEach(btn => {
-      btn.addEventListener("click", () => {
-        filterBtns.forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentFilter = btn.dataset.filter;
-        render();
-      });
-    });
-
     render();
-  </script>
+  });
+});
+
+searchInput.addEventListener("input", event => {
+  currentSearch = event.target.value.toLowerCase();
+  render();
+});
+
+function render() {
+  const filtered = items.filter(item => {
+    const matchCategory =
+      currentFilter === "all" || item.category === currentFilter;
+
+    const matchSearch =
+      !currentSearch ||
+      item.title.toLowerCase().includes(currentSearch) ||
+      item.desc.toLowerCase().includes(currentSearch) ||
+      item.tags.some(tag => tag.toLowerCase().includes(currentSearch));
+
+    return matchCategory && matchSearch;
+  });
+
+  document.getElementById("visible-count").textContent = filtered.length;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="empty">該当する作品がありません。</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map((item,index) => `
+    <button class="card" type="button" data-index="${items.indexOf(item)}" data-category="${item.category}">
+      <div class="card-icon">${item.icon}</div>
+      <div class="card-title">${item.title}</div>
+      <div class="card-desc">${item.desc}</div>
+      <span class="card-tag">${categoryLabel(item.category)}</span>
+    </button>
+  `).join("");
+
+  grid.querySelectorAll(".card").forEach(button => {
+    button.addEventListener("click", () => {
+      launchApp(items[Number(button.dataset.index)]);
+    });
+  });
+}
+
+function launchApp(item) {
+  document.getElementById("app-title").textContent = item.title;
+
+  appFrame.src = item.path;
+
+  history.pushState({
+    screen:"app",
+    title:item.title,
+    path:item.path
+  }, "");
+
+  showScreen("app");
+}
+
+function closeApp() {
+  appFrame.src = "about:blank";
+  showScreen("list");
+}
+
+document.getElementById("app-back").addEventListener("click", () => {
+  history.back();
+});
+
+window.addEventListener("popstate", event => {
+  const state = event.state;
+
+  if (state && state.screen === "app") {
+    showScreen("app");
+    return;
+  }
+
+  if (state && state.screen === "list") {
+    closeApp();
+    return;
+  }
+
+  closeApp();
+  showScreen("category");
+});
+
+history.replaceState({screen:"category"}, "");
+
+render();
+</script>
+
 </body>
 </html>
+```
