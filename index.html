@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -231,30 +230,6 @@ footer {
   flex-direction:column;
 }
 #app-screen.active {display:flex}
-.app-header {
-  height:54px;
-  min-height:54px;
-  background:#151520;
-  border-bottom:1px solid var(--border);
-  display:flex;
-  align-items:center;
-  gap:1rem;
-  padding:0 .9rem;
-}
-.app-back {
-  background:#29283a;
-  border:1px solid #45415f;
-  color:white;
-  border-radius:8px;
-  padding:.45rem .85rem;
-}
-.app-back:hover {background:var(--accent)}
-.app-title {
-  font-weight:700;
-  overflow:hidden;
-  white-space:nowrap;
-  text-overflow:ellipsis;
-}
 .app-frame {
   flex:1;
   width:100%;
@@ -363,10 +338,6 @@ footer {
 
 <!-- アプリ画面 -->
 <section id="app-screen">
-  <div class="app-header">
-    <button class="app-back" id="app-back">← 戻る</button>
-    <div class="app-title" id="app-title">Loading...</div>
-  </div>
   <iframe
     class="app-frame"
     id="app-frame"
@@ -537,8 +508,6 @@ function render() {
 }
 
 function launchApp(item) {
-  document.getElementById("app-title").textContent = item.title;
-
   appFrame.src = item.path;
 
   history.pushState({
@@ -554,10 +523,6 @@ function closeApp() {
   appFrame.src = "about:blank";
   showScreen("list");
 }
-
-document.getElementById("app-back").addEventListener("click", () => {
-  history.back();
-});
 
 window.addEventListener("popstate", event => {
   const state = event.state;
