@@ -311,12 +311,10 @@ footer {
 </section>
 
 <footer>
-  <p>KOARASAMA🄫 CODE HUB</p>
+  <p>KOARASAMA© CODE HUB</p>
   <p>ALL YOUR PROJECTS IN ONE PLACE</p>
 </footer>
-
 </div>
-
 <script>
 const items = [
 {title:"2048",desc:"クラシックな数字合わせパズル。矢印キーでスライドして2048を目指そう。",path:"Code/2048_game/2048_game.html",icon:"🔢",category:"puzzle",tags:["パズル","数字"]},
@@ -362,39 +360,30 @@ puzzle:"パズル",
 racing:"レーシング",
 tool:"ツール"
 };
-
 const categoryScreen = document.getElementById("category-screen");
 const listScreen = document.getElementById("list-screen");
 const grid = document.getElementById("grid");
 const searchInput = document.getElementById("search");
-
 let currentCategory = "all";
 let currentFilter = "all";
 let currentSearch = "";
-
 document.getElementById("total-count").textContent = items.length;
-
 Object.keys(categoryNames).forEach(category => {
   const count = category === "all"
     ? items.length
     : items.filter(item => item.category === category).length;
-
   document.getElementById("count-" + category).textContent = count + "作品";
 });
-
 function showScreen(screen) {
   categoryScreen.classList.toggle("active", screen === "category");
   listScreen.classList.toggle("active", screen === "list");
 }
-
 window.addEventListener("popstate", () => {
   showScreen("category");
 });
-
 function categoryLabel(category) {
   return categoryNames[category] || category;
 }
-
 function selectCategory(category) {
   currentCategory = category;
   currentFilter = category;
@@ -406,22 +395,18 @@ function selectCategory(category) {
   document.querySelectorAll(".filter-btn").forEach(button => {
     button.classList.toggle("active", button.dataset.filter === category);
   });
-
   render();
   history.pushState({screen:"list"}, "");
   showScreen("list");
 }
-
 document.querySelectorAll(".category-card").forEach(button => {
   button.addEventListener("click", () => {
     selectCategory(button.dataset.category);
   });
 });
-
 document.getElementById("category-back").addEventListener("click", () => {
   history.back();
 });
-
 document.querySelectorAll(".filter-btn").forEach(button => {
   button.addEventListener("click", () => {
     currentFilter = button.dataset.filter;
@@ -431,33 +416,27 @@ document.querySelectorAll(".filter-btn").forEach(button => {
     render();
   });
 });
-
 searchInput.addEventListener("input", event => {
   currentSearch = event.target.value.toLowerCase();
   render();
 });
-
 function render() {
   const filtered = items.filter(item => {
     const matchCategory =
       currentFilter === "all" || item.category === currentFilter;
-
     const matchSearch =
       !currentSearch ||
       item.title.toLowerCase().includes(currentSearch) ||
       item.desc.toLowerCase().includes(currentSearch) ||
       item.tags.some(tag => tag.toLowerCase().includes(currentSearch));
-
     return matchCategory && matchSearch;
   });
-
   document.getElementById("visible-count").textContent = filtered.length;
 
   if (filtered.length === 0) {
     grid.innerHTML = '<div class="empty">該当する作品がありません。</div>';
     return;
   }
-
   grid.innerHTML = filtered.map((item,index) => `
     <button class="card" type="button" data-index="${items.indexOf(item)}" data-category="${item.category}">
       <div class="card-icon">${item.icon}</div>
@@ -466,18 +445,15 @@ function render() {
       <span class="card-tag">${categoryLabel(item.category)}</span>
     </button>
   `).join("");
-
   grid.querySelectorAll(".card").forEach(button => {
     button.addEventListener("click", () => {
       launchApp(items[Number(button.dataset.index)]);
     });
   });
 }
-
 function launchApp(item) {
   window.open(item.path, "_blank", "noopener,noreferrer");
 }
-
 render();
 </script>
 </body>
