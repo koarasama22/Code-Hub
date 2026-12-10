@@ -1,3 +1,1031 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Music Player - シンプル音楽プレイヤー</title>
+<style>
+  :root {
+    --bg: #0f1218;
+    --panel: #171c26;
+    --panel-2: #1f2633;
+    --text: #e8ecf3;
+    --muted: #8b95a7;
+    --accent: #4fd1c5;
+    --accent-2: #7f9cf5;
+    --danger: #f56565;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  button, select, input { font: inherit; }
+
+  .player { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+
+  .player-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .player-header h1 { font-size: 1.35rem; margin: 0; letter-spacing: .02em; }
+  .player-header h1 span { color: var(--accent); }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid #2c3546;
+    background: var(--panel-2); color: var(--text); cursor: pointer; transition: background .15s, border-color .15s, transform .05s; user-select: none; }
+  .btn:hover { background: #283142; border-color: #3b475d; }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b0f16; border: none; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--danger); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+  .drop-zone { border: 2px dashed #34405a; border-radius: var(--radius); padding: 22px 16px; text-align: center; background: var(--panel);
+    transition: border-color .15s, background .15s; }
+  .drop-zone.dragover { border-color: var(--accent); background: #1a2a2e; }
+  .drop-zone p { margin: 0 0 12px; color: var(--muted); }
+  .upload-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .status { margin-top: 12px !important; font-size: .9rem; min-height: 1.2em; color: var(--accent) !important; word-break: break-all; }
+
+  .now-playing { margin-top: 16px; background: var(--panel); border-radius: var(--radius); padding: 14px; }
+  #spectrum { display: block; width: 100%; height: 180px; border-radius: 10px; background: #0b0e14; }
+  .track-title { margin-top: 12px; font-size: 1.05rem; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-sub { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 4px; min-height: 1.1em; }
+
+  .controls { margin-top: 12px; background: var(--panel); border-radius: var(--radius); padding: 14px; }
+  .seek-row { display: flex; align-items: center; gap: 10px; }
+  .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; min-width: 44px; text-align: center; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: #2b3444; border-radius: 3px; outline: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid #0b0f16; }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #0b0f16; }
+
+  .button-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .icon-btn { width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; padding: 0; }
+  .icon-btn.big { width: 62px; height: 62px; font-size: 1.5rem; }
+
+  .option-row { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 14px; flex-wrap: wrap; }
+  .option { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .option select { background: var(--panel-2); color: var(--text); border: 1px solid #2c3546; border-radius: 8px; padding: 6px 8px; }
+  .option input[type="range"] { width: 130px; }
+  .kbd-hint { margin-top: 12px; text-align: center; color: var(--muted); font-size: .75rem; }
+  kbd { background: #2b3444; padding: 1px 6px; border-radius: 4px; font-family: inherit; }
+
+  .playlist-section { margin-top: 12px; background: var(--panel); border-radius: var(--radius); padding: 14px; }
+  .playlist-header { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  .playlist { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+  .playlist li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .playlist li:hover { background: var(--panel-2); }
+  .playlist li.current { background: #1c3336; color: var(--accent); }
+  .playlist .idx { color: var(--muted); min-width: 26px; font-variant-numeric: tabular-nums; font-size: .85rem; }
+  .playlist .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .playlist .path { color: var(--muted); font-size: .75rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 30%; }
+  .playlist .dur { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+  .playlist .badge { font-size: .7rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .playlist .badge.ok { color: var(--accent); }
+  .playlist .badge.busy { color: var(--accent-2); }
+  .playlist .badge.warn { color: var(--danger); }
+  .playlist .remove { background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .playlist .remove:hover { color: var(--danger); background: #2b1f24; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; font-size: .9rem; }
+
+  .agc-info { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 8px; min-height: 1.2em; }
+  .agc-info span { color: var(--accent); }
+
+  @media (max-width: 520px) {
+    #spectrum { height: 130px; }
+    .icon-btn { width: 42px; height: 42px; }
+    .icon-btn.big { width: 56px; height: 56px; }
+    .playlist .path { display: none; }
+  }
+</style>
+</head>
+<body>
+<main class="player">
+  <header class="player-header">
+    <h1>♪ Simple <span>Music Player</span></h1>
+  </header>
+
+  <section id="drop-zone" class="drop-zone" aria-label="音楽ファイルの追加">
+    <p>ここに音楽ファイル / フォルダをドラッグ＆ドロップ（MP3, WAV, OGG, FLAC, AAC, M4A など）</p>
+    <div class="upload-buttons">
+      <label class="btn primary" for="file-input">🎵 ファイルを選択（複数可）</label>
+      <input type="file" id="file-input" multiple hidden
+             accept="audio/*,.mp3,.wav,.wave,.ogg,.oga,.opus,.flac,.aac,.m4a,.m4b,.weba,.webm,.aiff,.aif,.aifc,.wma,.alac,.caf,.amr,.mp2,.mka">
+      <label class="btn" for="folder-input">📁 フォルダを選択</label>
+      <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+      <button id="clear-btn" class="btn danger" type="button">🗑 すべてクリア</button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="now-playing" aria-label="再生中">
+    <canvas id="spectrum" aria-label="スペクトラム表示"></canvas>
+    <div id="track-title" class="track-title">曲が選択されていません</div>
+    <div id="track-sub" class="track-sub"></div>
+    <div class="agc-info">自動音量調整: <span id="agc-level">待機中</span></div>
+  </section>
+
+  <section class="controls" aria-label="再生コントロール">
+    <div class="seek-row">
+      <span id="current-time" class="time">0:00</span>
+      <input type="range" id="seek-bar" min="0" max="1000" value="0" step="1" aria-label="シークバー">
+      <span id="duration" class="time">0:00</span>
+    </div>
+
+    <div class="button-row">
+      <button id="shuffle-btn" class="btn icon-btn" type="button" title="ランダム再生" aria-pressed="false">🔀</button>
+      <button id="prev-btn" class="btn icon-btn" type="button" title="前の曲">⏮</button>
+      <button id="play-btn" class="btn icon-btn big primary" type="button" title="再生 / 一時停止">▶</button>
+      <button id="next-btn" class="btn icon-btn" type="button" title="次の曲">⏭</button>
+      <button id="loop-btn" class="btn icon-btn" type="button" title="ループ: オフ">🔁</button>
+    </div>
+
+    <div class="option-row">
+      <label class="option">速度
+        <select id="speed-select" aria-label="再生速度">
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="1.75">1.75x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </label>
+      <label class="option">
+        <button id="mute-btn" class="btn icon-btn" type="button" title="ミュート" style="width:38px;height:38px;font-size:1rem;">🔊</button>
+        <input type="range" id="volume-slider" min="0" max="100" value="80" aria-label="音量">
+        <span id="volume-value" class="time">80%</span>
+      </label>
+    </div>
+    <div class="kbd-hint"><kbd>Space</kbd> 再生/停止 &nbsp; <kbd>←</kbd><kbd>→</kbd> 5秒シーク &nbsp; <kbd>↑</kbd><kbd>↓</kbd> 音量</div>
+  </section>
+
+  <section class="playlist-section" aria-label="プレイリスト">
+    <div class="playlist-header">
+      <span>プレイリスト</span>
+      <span id="playlist-count">0 曲</span>
+    </div>
+    <ol id="playlist" class="playlist"></ol>
+  </section>
+</main>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+(function () {
+  'use strict';
+  var AUDIO_EXT = ['mp3', 'wav', 'wave', 'ogg', 'oga', 'opus', 'flac', 'aac', 'm4a', 'm4b',
+                   'weba', 'webm', 'aiff', 'aif', 'aifc', 'wma', 'alac', 'caf', 'amr', 'mp2', 'mka'];
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = $('audio');
+  var fileInput = $('file-input');
+  var folderInput = $('folder-input');
+  var dropZone = $('drop-zone');
+  var clearBtn = $('clear-btn');
+  var statusEl = $('status');
+  var canvas = $('spectrum');
+  var ctx2d = canvas.getContext('2d');
+  var trackTitle = $('track-title');
+  var trackSub = $('track-sub');
+  var seekBar = $('seek-bar');
+  var currentTimeEl = $('current-time');
+  var durationEl = $('duration');
+  var playBtn = $('play-btn');
+  var prevBtn = $('prev-btn');
+  var nextBtn = $('next-btn');
+  var shuffleBtn = $('shuffle-btn');
+  var loopBtn = $('loop-btn');
+  var speedSelect = $('speed-select');
+  var muteBtn = $('mute-btn');
+  var volumeSlider = $('volume-slider');
+  var volumeValue = $('volume-value');
+  var playlistEl = $('playlist');
+  var playlistCount = $('playlist-count');
+  var agcInfoEl = $('agc-level');
+  var tracks = [];
+  var currentIndex = -1;
+  var shuffle = false;
+  var loopMode = 'off';
+  var navHistory = [];
+  var played = {};
+  var seeking = false;
+  var nextId = 1;
+  var audioCtx = null, analyser = null, sourceNode = null, agcNode = null, volNode = null, freqData = null, timeData = null;
+  var autoplayBlocked = false;
+
+  /* =====================================================================
+     自動音量調整（AGC）
+     ---------------------------------------------------------------------
+     旧方式: 再生中に AnalyserNode（ゲイン適用後）の出力を毎フレーム測り、
+     そのままゲインを戻す → 自分自身の出力を測るフィードバックループになり、
+     音量感が揺れたり、外側へ振動して「不安定」になる。
+
+     新しい方式:
+       1) アップロード直後にファイルをデコードし、
+          ソース信号（ゲイン適用前）から「ゲイン包絡（envelope）」を一度だけ計算する。
+       2) 計算は次の段を通り、段差のない連続的な曲線を得る。
+         - レベル検出器（速いアタック／遅いリリース）
+         - ピーク天井（クリッピング防止）
+         - 最終ゲインの非対称ワン・ポール（下に速く／上に遅く）
+         入力した自分の出力を測らないのでフィードバックループは発生しない。
+          ゲインは連続した曲線なので再生中に書き換えが起きず、音量が揺れない。
+       3) 再生中は AudioParam.setValueCurveAtTime で「先に計算した曲線」を
+          流すだけ。毎フレームの実測もゲインの書き換えもしないので安定する。
+       4) 常に 10 秒分（LOOKAHEAD）を先読みしてスケジュールする。
+          解析が再生に追いつかない場合は、直前のゲイン値を保持したまま
+          追い上了ら続きを接続する（揺らさない）。
+     ===================================================================== */
+  var AGC = {
+    HOP: 0.05,            // 解析ホップ（秒）
+    RATE: 20,             // 包絡の制御周波数 (Hz)
+    TARGET_RMS: 0.13,     // 目標 RMS
+    MIN_FACTOR: 0.25,     // 最大減衰
+    MAX_FACTOR: 6.0,      // 最大増幅
+    SILENCE: 0.0015,      // 無音とみなす RMS
+    CEILING: 0.95,        // ピーク上限（クリッピング防止）
+    LEVEL_ATTACK: 0.05,   // レベル検出器: 上昇
+    LEVEL_RELEASE: 0.60,  // レベル検出器: 下降
+    PEAK_ATTACK: 0.01,
+    PEAK_RELEASE: 0.25,
+    GAIN_ATTACK: 0.08,    // ゲイン: 下げる（速い）
+    GAIN_RELEASE: 0.30,   // ゲイン: 上げる（遅い）
+    SEGMENT: 10,          // 1 セグメント = 10 秒
+    LOOKAHEAD: 10,        // 常時先読みする秒数
+    ANALYSIS_BUDGET_MS: 6 // 1 回の解析で使う時間（UI を止めないよう分割）
+  };
+  var userVolume = 0.8;          // ユーザー音量（0.0 - 1.0）
+  var chain = null;              // ゲイン曲線のスケジュール状態
+  var analysisQueue = [];        // 解析待ちのトラック
+  var analysisBusy = false;
+  var lastAgcUpdate = 0;
+
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) return '0:00';
+    sec = Math.floor(sec);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    var h = Math.floor(m / 60); m = m % 60;
+    var ss = (s < 10 ? '0' : '') + s;
+    return h > 0 ? h + ':' + (m < 10 ? '0' : '') + m + ':' + ss : m + ':' + ss;
+  }
+  function setStatus(msg) { statusEl.textContent = msg || ''; }
+  function extOf(name) { var i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i + 1).toLowerCase(); }
+  function isAudioFile(file) {
+    if (file.type && file.type.indexOf('audio/') === 0) return true;
+    return AUDIO_EXT.indexOf(extOf(file.name)) !== -1;
+  }
+  function baseName(name) { var i = name.lastIndexOf('.'); return i > 0 ? name.slice(0, i) : name; }
+  function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+
+  /* ---------------------------------------------------------------------
+     ファイル追加：アップロードした瞬間に解析を開始する
+     ------------------------------------------------------------------- */
+  function addFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    var added = 0, skipped = 0;
+    var fresh = [];
+    files.sort(function (a, b) {
+      var pa = a.webkitRelativePath || a.name, pb = b.webkitRelativePath || b.name;
+      return pa.localeCompare(pb, 'ja', { numeric: true });
+    });
+    files.forEach(function (f) {
+      if (!isAudioFile(f)) { skipped++; return; }
+      var path = f.webkitRelativePath || f._relPath || '';
+      var tr = {
+        id: nextId++, name: baseName(f.name), fileName: f.name, path: path,
+        file: f, url: URL.createObjectURL(f), duration: NaN,
+        analysisState: 'queued', analysisError: '', analysisProgress: 0,
+        env: null, envDone: 0, envTotal: 0, cancelled: false
+      };
+      tracks.push(tr);
+      fresh.push(tr);
+      added++;
+    });
+    var msg = added + ' 曲を追加しました';
+    if (skipped) msg += '（' + skipped + ' 件スキップ: 非対応形式）';
+    if (!added && !skipped) msg = '音楽ファイルが見つかりませんでした';
+    setStatus(msg);
+    renderPlaylist();
+    loadDurations();
+    // アップロード直後から解析（音量調整の包絡計算）を開始する
+    fresh.forEach(function (tr) { queueAnalysis(tr); });
+    if (currentIndex === -1 && tracks.length) { playIndex(0, false); }
+    return { added: added, skipped: skipped };
+  }
+  var durQueueRunning = 0;
+  function loadDurations() {
+    if (durQueueRunning >= 2) return;
+    var t = null;
+    for (var i = 0; i < tracks.length; i++) { if (tracks[i].duration !== tracks[i].duration && !tracks[i]._loading) { t = tracks[i]; break; } }
+    if (!t) return;
+    t._loading = true; durQueueRunning++;
+    var probe = document.createElement('audio');
+    probe.preload = 'metadata';
+    var done = function (ok) {
+      probe.onloadedmetadata = probe.onerror = null;
+      t.duration = ok && isFinite(probe.duration) ? probe.duration : -1;
+      probe.removeAttribute('src'); probe.load();
+      durQueueRunning--;
+      renderPlaylist();
+      loadDurations();
+    };
+    probe.onloadedmetadata = function () { done(true); };
+    probe.onerror = function () { done(false); };
+    probe.src = t.url;
+    if (durQueueRunning < 2) loadDurations();
+  }
+  function readAllEntries(reader) {
+    return new Promise(function (resolve, reject) {
+      var all = [];
+      (function batch() {
+        reader.readEntries(function (entries) {
+          if (!entries.length) { resolve(all); return; }
+          all = all.concat(entries); batch();
+        }, reject);
+      })();
+    });
+  }
+  function traverseEntry(entry, prefix) {
+    if (entry.isFile) {
+      return new Promise(function (resolve) {
+        entry.file(function (f) { try { f._relPath = prefix + f.name; } catch (e) {} resolve([f]); }, function () { resolve([]); });
+      });
+    }
+    if (entry.isDirectory) {
+      return readAllEntries(entry.createReader()).then(function (entries) {
+        return Promise.all(entries.map(function (en) { return traverseEntry(en, prefix + entry.name + '/'); }));
+      }).then(function (arrs) { return [].concat.apply([], arrs); });
+    }
+    return Promise.resolve([]);
+  }
+  async function handleDrop(e) {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    var dt = e.dataTransfer; if (!dt) return;
+    var items = dt.items;
+    var files = [];
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      var promises = [];
+      for (var i = 0; i < items.length; i++) {
+        var entry = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+        if (entry) promises.push(traverseEntry(entry, ''));
+        else if (items[i].getAsFile) { var f = items[i].getAsFile(); if (f) promises.push(Promise.resolve([f])); }
+      }
+      setStatus('読み込み中...');
+      var arrs = await Promise.all(promises);
+      files = [].concat.apply([], arrs);
+    } else {
+      files = Array.prototype.slice.call(dt.files || []);
+    }
+    addFiles(files);
+  }
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+    document.body.addEventListener(ev, function (e) { e.preventDefault(); });
+  });
+  dropZone.addEventListener('dragleave', function (e) { if (e.target === dropZone) dropZone.classList.remove('dragover'); });
+  dropZone.addEventListener('drop', handleDrop);
+  document.body.addEventListener('drop', function (e) { if (!dropZone.contains(e.target)) handleDrop(e); });
+
+  fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
+  folderInput.addEventListener('change', function () { addFiles(folderInput.files); folderInput.value = ''; });
+
+  clearBtn.addEventListener('click', function () {
+    stopPlayback();
+    tracks.forEach(function (t) { t.cancelled = true; URL.revokeObjectURL(t.url); });
+    tracks = []; currentIndex = -1; navHistory = []; played = {};
+    analysisQueue = [];
+    resetGainChain();
+    audio.removeAttribute('src'); audio.load();
+    trackTitle.textContent = '曲が選択されていません'; trackSub.textContent = '';
+    seekBar.value = 0; currentTimeEl.textContent = '0:00'; durationEl.textContent = '0:00';
+    renderPlaylist(); setStatus('プレイリストをクリアしました');
+  });
+
+  function renderPlaylist() {
+    playlistEl.innerHTML = '';
+    playlistCount.textContent = tracks.length + ' 曲';
+    if (!tracks.length) {
+      var li = document.createElement('li'); li.className = 'empty'; li.style.cursor = 'default';
+      li.textContent = 'まだ曲がありません。上のボタンから音楽ファイルを追加してください。';
+      playlistEl.appendChild(li); return;
+    }
+    tracks.forEach(function (t, i) {
+      var li = document.createElement('li');
+      if (i === currentIndex) li.className = 'current';
+      li.dataset.index = i;
+      var idx = document.createElement('span'); idx.className = 'idx'; idx.textContent = (i === currentIndex && !audio.paused) ? '▶' : (i + 1);
+      var name = document.createElement('span'); name.className = 'name'; name.textContent = t.name; name.title = t.fileName;
+      var path = document.createElement('span'); path.className = 'path';
+      var dir = t.path ? t.path.slice(0, t.path.lastIndexOf('/')) : ''; path.textContent = dir; path.title = dir;
+      var dur = document.createElement('span'); dur.className = 'dur'; dur.textContent = t.duration >= 0 ? fmtTime(t.duration) : (t.duration === -1 ? '--:--' : '…');
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + badgeClass(t);
+      badge.textContent = badgeText(t);
+      if (t.analysisError) badge.title = t.analysisError;
+      var rm = document.createElement('button'); rm.className = 'remove'; rm.type = 'button'; rm.title = '削除'; rm.textContent = '✕';
+      rm.addEventListener('click', function (e) { e.stopPropagation(); removeTrack(i); });
+      li.appendChild(idx); li.appendChild(name); li.appendChild(path); li.appendChild(dur); li.appendChild(badge); li.appendChild(rm);
+      li.addEventListener('click', function () { playIndex(i, true); });
+      playlistEl.appendChild(li);
+    });
+  }
+  function badgeClass(t) {
+    if (t.analysisState === 'done') return 'ok';
+    if (t.analysisState === 'error') return 'warn';
+    if (t.analysisState === 'analyzing' || t.analysisState === 'decoding') return 'busy';
+    return '';
+  }
+  function badgeText(t) {
+    switch (t.analysisState) {
+      case 'done': return '✓ 調整済';
+      case 'error': return '⚠ 解析不可';
+      case 'decoding': return '⏳ デコード';
+      case 'analyzing': return '⏳ 解析 ' + Math.round(t.analysisProgress * 100) + '%';
+      case 'queued': return '⏳ 待ち';
+      default: return '';
+    }
+  }
+  function removeTrack(i) {
+    var t = tracks[i]; if (!t) return;
+    var wasCurrent = (i === currentIndex);
+    t.cancelled = true;
+    URL.revokeObjectURL(t.url);
+    tracks.splice(i, 1);
+    navHistory = navHistory.filter(function (h) { return h !== t.id; });
+    delete played[t.id];
+    if (!tracks.length) { clearBtn.click(); return; }
+    if (wasCurrent) {
+      var playing = !audio.paused;
+      playIndex(Math.min(i, tracks.length - 1), playing);
+    } else if (i < currentIndex) { currentIndex--; }
+    renderPlaylist();
+  }
+
+  /* ---------------------------------------------------------------------
+     音声グラフ: source -> agc(包絡) -> vol(ユーザー音量) -> analyser -> out
+     ------------------------------------------------------------------- */
+  function ensureAudioCtx() {
+    if (audioCtx) return audioCtx;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+  function ensureAudioGraph() {
+    if (!ensureAudioCtx()) return;
+    if (sourceNode) return;
+    try {
+      sourceNode = audioCtx.createMediaElementSource(audio);
+      agcNode = audioCtx.createGain();
+      volNode = audioCtx.createGain();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.8;
+      sourceNode.connect(agcNode);
+      agcNode.connect(volNode);
+      volNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.fftSize);
+      audio.volume = 1;
+      agcNode.gain.value = 1;
+      applyVolume();
+    } catch (e) { console.warn('AudioContext unavailable:', e); audioCtx = null; }
+  }
+  function applyVolume() {
+    if (volNode && audioCtx) {
+      volNode.gain.setTargetAtTime(Math.max(0.0001, Math.min(userVolume, 1)), audioCtx.currentTime, 0.02);
+      audio.volume = 1;
+    } else {
+      audio.volume = Math.max(0, Math.min(userVolume, 1));
+    }
+  }
+
+  /* =====================================================================
+     解析（アップロード時）
+     ===================================================================== */
+  function createAnalyzer(buf) {
+    var sr = buf.sampleRate;
+    var n = buf.length;
+    var ch = Math.max(1, buf.numberOfChannels);
+    var hop = Math.max(1, Math.round(sr * AGC.HOP));
+    var hops = Math.max(1, Math.ceil(n / hop));
+    var chans = [];
+    for (var c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+    var aLevelAtt = 1 - Math.exp(-AGC.HOP / AGC.LEVEL_ATTACK);
+    var aLevelRel = 1 - Math.exp(-AGC.HOP / AGC.LEVEL_RELEASE);
+    var aPeakAtt = 1 - Math.exp(-AGC.HOP / AGC.PEAK_ATTACK);
+    var aPeakRel = 1 - Math.exp(-AGC.HOP / AGC.PEAK_RELEASE);
+    var aGainAtt = 1 - Math.exp(-AGC.HOP / AGC.GAIN_ATTACK);
+    var aGainRel = 1 - Math.exp(-AGC.HOP / AGC.GAIN_RELEASE);
+    var st = { level: 0, peak: 0, gain: 1, env: new Float32Array(hops), done: 0, hops: hops };
+    st.step = function (budgetMs) {
+      var t0 = nowMs();
+      while (st.done < hops) {
+        var i = st.done;
+        var start = i * hop, end = Math.min(start + hop, n);
+        var sum = 0, pk = 0, cnt = 0;
+        for (var c2 = 0; c2 < ch; c2++) {
+          var d = chans[c2];
+          for (var s = start; s < end; s++) {
+            var v = d[s];
+            sum += v * v; cnt++;
+            var av = v < 0 ? -v : v;
+            if (av > pk) pk = av;
+          }
+        }
+        var rms = cnt > 0 ? Math.sqrt(sum / cnt) : 0;
+        // レベル検出器（上昇は速く、下降は遅く＝呼吸を抑える）
+        if (rms > st.level) st.level += (rms - st.level) * aLevelAtt;
+        else st.level += (rms - st.level) * aLevelRel;
+        // ピーク検出器（天井判定用）
+        if (pk > st.peak) st.peak += (pk - st.peak) * aPeakAtt;
+        else st.peak += (pk - st.peak) * aPeakRel;
+        var target;
+        if (st.level < AGC.SILENCE) {
+          target = st.gain;                       // 無音では値を保持（ゲインの揺れを防ぐ）
+        } else {
+          target = AGC.TARGET_RMS / st.level;
+          if (target < AGC.MIN_FACTOR) target = AGC.MIN_FACTOR;
+          if (target > AGC.MAX_FACTOR) target = AGC.MAX_FACTOR;
+          var ceilG = AGC.CEILING / Math.max(st.peak, 1e-6);
+          if (ceilG < target) target = ceilG;    // クリッピングしない範囲に制限
+        }
+        // 最終ゲインは非対称のワン・ポールで連続的に（段差を作らない）
+        var a = (target < st.gain) ? aGainAtt : aGainRel;
+        st.gain += (target - st.gain) * a;
+        st.env[i] = st.gain;
+        st.done++;
+        if (nowMs() - t0 > budgetMs) break;
+      }
+      return st.done >= hops;
+    };
+    st.release = function () { chans = null; };
+    return st;
+  }
+
+  function queueAnalysis(track) {
+    if (!track || track.analysisState === 'done' || track.analysisState === 'running') return;
+    var idx = analysisQueue.indexOf(track);
+    if (idx >= 0) analysisQueue.splice(idx, 1);
+    track.analysisState = 'queued';
+    analysisQueue.push(track);
+    pumpAnalysisQueue();
+  }
+  function prioritizeAnalysis(track) {
+    var idx = analysisQueue.indexOf(track);
+    if (idx > 0) { analysisQueue.splice(idx, 1); analysisQueue.unshift(track); }
+    pumpAnalysisQueue();
+  }
+  function pumpAnalysisQueue() {
+    if (analysisBusy) return;
+    var track = analysisQueue.shift();
+    if (!track) return;
+    if (track.cancelled) { pumpAnalysisQueue(); return; }
+    if (track.analysisState === 'done') { pumpAnalysisQueue(); return; }
+    analysisBusy = true;
+    track.analysisState = 'decoding';
+    renderPlaylist();
+    runAnalysis(track).then(function () {
+      analysisBusy = false;
+      renderPlaylist();
+      pumpAnalysisQueue();
+    }, function () {
+      analysisBusy = false;
+      renderPlaylist();
+      pumpAnalysisQueue();
+    });
+  }
+  async function runAnalysis(track) {
+    try {
+      var ctx = ensureAudioCtx();
+      if (!ctx) throw new Error('AudioContext が使えません');
+      track.analysisState = 'decoding';
+      renderPlaylist();
+      var ab = await track.file.arrayBuffer();
+      if (track.cancelled) return;
+      var buf = await ctx.decodeAudioData(ab);
+      if (!buf || !buf.length) throw new Error('デコードできません');
+      if (track.cancelled) return;
+      if (!(track.duration >= 0)) track.duration = buf.duration;
+      var an = createAnalyzer(buf);
+      track.env = an.env;
+      track.envDone = 0;
+      track.envTotal = an.hops;
+      track.analysisState = 'analyzing';
+      renderPlaylist();
+      // UI を止めないよう、时间予算で分割して解析する
+      while (an.done < an.hops) {
+        an.step(AGC.ANALYSIS_BUDGET_MS);
+        track.envDone = an.done;
+        track.analysisProgress = an.hops ? an.done / an.hops : 1;
+        if (an.done < an.hops) {
+          await new Promise(function (r) { setTimeout(r, 0); });
+        }
+        if (track.cancelled) { an.release(); return; }
+      }
+      track.envDone = an.hops;
+      track.analysisProgress = 1;
+      track.analysisState = 'done';
+      an.release();
+      // すでに再生中なら、いま位置から曲線を組み直す
+      if (currentIndex >= 0 && tracks[currentIndex] === track) {
+        rebuildChain(track, audio.currentTime, audio.playbackRate || 1);
+        scheduleGain();
+      }
+    } catch (e) {
+      track.analysisState = 'error';
+      track.analysisError = (e && e.message) ? e.message : String(e);
+      track.env = null; track.envDone = 0;
+      console.warn('解析に失敗:', track.fileName, e);
+    }
+  }
+
+  /* =====================================================================
+     ゲイン曲線のスケジュール（常に 10 秒先まで先読み）
+     ===================================================================== */
+  function gainValueAt(t, pos) {
+    if (!t || !t.env || !t.envDone) return 1.0;
+    var i = Math.round(pos * AGC.RATE);
+    if (i < 0) i = 0;
+    if (i >= t.envDone) i = t.envDone - 1;
+    if (i < 0) return 1.0;
+    return t.env[i];
+  }
+  function resetGainChain() {
+    chain = null;
+    if (agcNode) {
+      try { agcNode.gain.cancelScheduledValues(0); agcNode.gain.value = 1; } catch (e) {}
+    }
+  }
+  function rebuildChain(track, pos, rate) {
+    if (!agcNode || !audioCtx) { chain = null; return; }
+    try { agcNode.gain.cancelScheduledValues(0); } catch (e) { chain = null; return; }
+    var now = audioCtx.currentTime;
+    var target = (track && track.envDone > 0) ? gainValueAt(track, pos) : agcNode.gain.value;
+    chain = {
+      trackId: track ? track.id : -1,
+      baseMedia: pos, baseCtx: now + 0.02, rate: rate,
+      cursor: pos, ctxEnd: now + 0.019, lagging: false
+    };
+    // 既存の値から目標値へ 20ms で滑らかに繋ぐ（クリック防止）
+    try {
+      agcNode.gain.setValueAtTime(agcNode.gain.value, now);
+      agcNode.gain.linearRampToValueAtTime(target, now + 0.019);
+    } catch (e) {}
+  }
+  function scheduleGain() {
+    if (!agcNode || !audioCtx || !tracks.length) return;
+    var t = tracks[currentIndex];
+    if (!t) return;
+    var pos = audio.currentTime || 0;
+    var rate = audio.playbackRate || 1;
+    if (!chain || chain.trackId !== t.id || chain.rate !== rate) { rebuildChain(t, pos, rate); return; }
+    if (!t.env || !t.envDone) { chain.lagging = false; return; }
+    // メディアクロックと AudioContext クロックのずれを補正
+    var est = chain.baseMedia + (audioCtx.currentTime - chain.baseCtx) * chain.rate;
+    if (Math.abs(est - pos) > 0.06) { rebuildChain(t, pos, rate); return; }
+    var lagging = false;
+    while (chain.cursor < pos + AGC.LOOKAHEAD) {
+      var now = audioCtx.currentTime;
+      var idealStart = chain.baseCtx + (chain.cursor - chain.baseMedia) / chain.rate;
+      var mediaStart = chain.cursor;
+      var startCtx = Math.max(idealStart, chain.ctxEnd + 0.002, now + 0.005);
+      if (idealStart < now) {
+        // 解析の遅れで予定時刻を過ぎてしまったので、いまの再生位置から貼り直す
+        mediaStart = pos;
+        startCtx = now + 0.005;
+        chain.baseMedia = pos;
+        chain.baseCtx = startCtx;
+      }
+      var i0 = Math.round(mediaStart * AGC.RATE);
+      if (i0 >= t.envDone) { lagging = true; break; }     // 解析がまだ追いついていない
+      var count = Math.min(Math.round(AGC.SEGMENT * AGC.RATE), t.envDone - i0);
+      if (count < 2) { lagging = true; break; }
+      var vals = t.env.slice(i0, i0 + count);
+      var dur = (count / AGC.RATE) / chain.rate;
+      try {
+        agcNode.gain.setValueCurveAtTime(vals, startCtx, dur);
+      } catch (e) {
+        rebuildChain(t, pos, rate);
+        return;
+      }
+      chain.ctxEnd = startCtx + dur;
+      chain.cursor = mediaStart + count / AGC.RATE;
+    }
+    // 解析が全部終わっていれば「遅れている」とは言わない
+    chain.lagging = lagging && (t.envDone < t.envTotal);
+  }
+
+  function updateAgcDisplay() {
+    if (!agcInfoEl) return;
+    var t = currentIndex >= 0 ? tracks[currentIndex] : null;
+    var label = '待機中';
+    if (t) {
+      if (t.analysisState === 'decoding') label = 'デコード中…';
+      else if (t.analysisState === 'analyzing') label = '解析中… ' + Math.round(t.analysisProgress * 100) + '%';
+      else if (t.analysisState === 'queued') label = '解析待ち';
+      else if (t.analysisState === 'error') label = '解析不可（無調整で再生）';
+      else if (t.analysisState === 'done') {
+        label = (chain && chain.lagging) ? '調整済み・解析が追いついていません' : '調整済み・10秒先まで先読み';
+      }
+    }
+    var g = 1.0;
+    if (agcNode) g = agcNode.gain.value;
+    else if (t) g = gainValueAt(t, audio.currentTime || 0);
+    var db = 20 * Math.log10(Math.max(g, 0.001));
+    var sign = db >= 0 ? '+' : '';
+    agcInfoEl.textContent = label + ' / ×' + g.toFixed(2) + ' (' + sign + db.toFixed(1) + ' dB)';
+  }
+
+  function applySpeed() {
+    var r = parseFloat(speedSelect.value) || 1;
+    audio.defaultPlaybackRate = r; audio.playbackRate = r;
+    try { audio.preservesPitch = true; audio.mozPreservesPitch = true; } catch (e) {}
+  }
+  async function tryPlay() {
+    ensureAudioGraph();
+    if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume().catch(function () {}); }
+    try { await audio.play(); autoplayBlocked = false; }
+    catch (err) {
+      if (err && err.name === 'NotAllowedError') { autoplayBlocked = true; setStatus('▶ ボタンを押して再生を開始してください'); }
+      else if (err && err.name !== 'AbortError') { console.warn('play() failed:', err); setStatus('再生できませんでした: ' + (err.message || err.name)); }
+    }
+    scheduleGain();
+  }
+  async function playIndex(i, autoplay, pushHistory) {
+    if (!tracks.length) return;
+    if (autoplay === undefined) autoplay = true;
+    i = ((i % tracks.length) + tracks.length) % tracks.length;
+    if (pushHistory !== false && currentIndex >= 0 && tracks[currentIndex]) navHistory.push(tracks[currentIndex].id);
+    if (navHistory.length > 200) navHistory.shift();
+    currentIndex = i;
+    var t = tracks[i];
+    played[t.id] = true;
+    resetGainChain();
+    prioritizeAnalysis(t);
+    audio.src = t.url;
+    applySpeed();
+    audio.loop = (loopMode === 'one');
+    audio.load();
+    trackTitle.textContent = t.name;
+    trackSub.textContent = (t.path ? t.path + ' • ' : '') + (t.file.type || extOf(t.fileName).toUpperCase()) + ' • ' + (t.file.size / 1024 / 1024).toFixed(2) + ' MB';
+    seekBar.value = 0; currentTimeEl.textContent = '0:00';
+    durationEl.textContent = t.duration >= 0 ? fmtTime(t.duration) : '0:00';
+    renderPlaylist();
+    updateAgcDisplay();
+    if (autoplay) await tryPlay();
+  }
+  function stopPlayback() { audio.pause(); }
+
+  function pickShuffleNext() {
+    var candidates = [];
+    for (var i = 0; i < tracks.length; i++) { if (!played[tracks[i].id] && i !== currentIndex) candidates.push(i); }
+    if (!candidates.length) return -1;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+  function randomOther() {
+    if (tracks.length <= 1) return 0;
+    var r; do { r = Math.floor(Math.random() * tracks.length); } while (r === currentIndex);
+    return r;
+  }
+
+  function advance(fromEnded) {
+    if (!tracks.length) return;
+    if (shuffle) {
+      var n = pickShuffleNext();
+      if (n === -1) {
+        if (fromEnded && loopMode !== 'all') { finishAll(); return; }
+        played = {}; n = randomOther();
+      }
+      playIndex(n, true);
+    } else {
+      if (currentIndex + 1 >= tracks.length) {
+        if (fromEnded && loopMode !== 'all') { finishAll(); return; }
+        playIndex(0, true);
+      } else { playIndex(currentIndex + 1, true); }
+    }
+  }
+  function finishAll() {
+    audio.pause();
+    try { audio.currentTime = 0; } catch (e) {}
+    played = {};
+    setStatus('プレイリストの再生が終了しました');
+    updatePlayButton();
+  }
+  function goPrev() {
+    if (!tracks.length) return;
+    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    if (shuffle && navHistory.length) {
+      var id = navHistory.pop();
+      var idx = -1; for (var i = 0; i < tracks.length; i++) { if (tracks[i].id === id) { idx = i; break; } }
+      if (idx >= 0) { playIndex(idx, true, false); return; }
+    }
+    playIndex(currentIndex - 1, true);
+  }
+  function togglePlay() {
+    if (!tracks.length) { setStatus('先に音楽ファイルを追加してください'); return; }
+    if (currentIndex === -1) { playIndex(0, true); return; }
+    if (audio.paused) tryPlay(); else audio.pause();
+  }
+  function updatePlayButton() {
+    var playing = !audio.paused && !audio.ended;
+    playBtn.textContent = playing ? '⏸' : '▶';
+    playBtn.title = playing ? '一時停止' : '再生';
+    var cur = playlistEl.querySelector('li.current .idx');
+    if (cur) cur.textContent = playing ? '▶' : (currentIndex + 1);
+  }
+  function setLoopMode(mode) {
+    loopMode = mode;
+    audio.loop = (mode === 'one');
+    loopBtn.textContent = (mode === 'one') ? '🔂' : '🔁';
+    loopBtn.classList.toggle('active', mode !== 'off');
+    loopBtn.title = 'ループ: ' + (mode === 'off' ? 'オフ' : mode === 'all' ? '全曲' : '1曲');
+    loopBtn.setAttribute('aria-pressed', mode !== 'off');
+  }
+  function setShuffle(on) {
+    shuffle = !!on; played = {};
+    if (currentIndex >= 0 && tracks[currentIndex]) played[tracks[currentIndex].id] = true;
+    shuffleBtn.classList.toggle('active', shuffle);
+    shuffleBtn.setAttribute('aria-pressed', shuffle);
+    shuffleBtn.title = 'ランダム再生: ' + (shuffle ? 'オン' : 'オフ');
+  }
+  function setVolume(v) {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    userVolume = v / 100;
+    volumeSlider.value = v; volumeValue.textContent = v + '%';
+    if (v > 0 && audio.muted) audio.muted = false;
+    applyVolume();
+    updateMuteButton();
+  }
+  function updateMuteButton() {
+    var v = userVolume;
+    muteBtn.textContent = (audio.muted || v === 0) ? '🔇' : v < 0.5 ? '🔉' : '🔊';
+    muteBtn.classList.toggle('active', audio.muted);
+  }
+
+  playBtn.addEventListener('click', togglePlay);
+  prevBtn.addEventListener('click', goPrev);
+  nextBtn.addEventListener('click', function () { advance(false); });
+  shuffleBtn.addEventListener('click', function () { setShuffle(!shuffle); });
+  loopBtn.addEventListener('click', function () { setLoopMode(loopMode === 'off' ? 'all' : loopMode === 'all' ? 'one' : 'off'); });
+  speedSelect.addEventListener('change', applySpeed);
+  volumeSlider.addEventListener('input', function () { setVolume(parseFloat(volumeSlider.value)); });
+  muteBtn.addEventListener('click', function () {
+    audio.muted = !audio.muted;
+    updateMuteButton();
+  });
+
+  seekBar.addEventListener('input', function () {
+    seeking = true;
+    if (isFinite(audio.duration)) currentTimeEl.textContent = fmtTime(seekBar.value / 1000 * audio.duration);
+  });
+  seekBar.addEventListener('change', function () {
+    if (isFinite(audio.duration)) audio.currentTime = seekBar.value / 1000 * audio.duration;
+    seeking = false;
+  });
+  audio.addEventListener('loadedmetadata', function () {
+    durationEl.textContent = fmtTime(audio.duration);
+    if (currentIndex >= 0 && tracks[currentIndex] && isFinite(audio.duration)) { tracks[currentIndex].duration = audio.duration; renderPlaylist(); }
+    onPositionChange();
+  });
+  audio.addEventListener('timeupdate', function () {
+    if (seeking || !isFinite(audio.duration) || audio.duration === 0) return;
+    seekBar.value = Math.round(audio.currentTime / audio.duration * 1000);
+    currentTimeEl.textContent = fmtTime(audio.currentTime);
+  });
+  audio.addEventListener('play', function () { updatePlayButton(); scheduleGain(); });
+  audio.addEventListener('pause', updatePlayButton);
+  audio.addEventListener('ended', function () { if (loopMode !== 'one') advance(true); });
+  audio.addEventListener('error', function () {
+    var t = tracks[currentIndex];
+    setStatus('再生できないファイルです: ' + (t ? t.fileName : '') + '（ブラウザ非対応の形式の可能性があります）');
+  });
+  audio.addEventListener('volumechange', updateMuteButton);
+  audio.addEventListener('seeking', onPositionChange);
+  audio.addEventListener('seeked', onPositionChange);
+  audio.addEventListener('ratechange', onPositionChange);
+
+  function onPositionChange() {
+    var t = currentIndex >= 0 ? tracks[currentIndex] : null;
+    if (t) rebuildChain(t, audio.currentTime || 0, audio.playbackRate || 1);
+    scheduleGain();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button') return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    else if (e.code === 'ArrowRight') { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5); }
+    else if (e.code === 'ArrowLeft') { audio.currentTime = Math.max(0, audio.currentTime - 5); }
+    else if (e.code === 'ArrowUp') { e.preventDefault(); setVolume(parseFloat(volumeSlider.value) + 5); }
+    else if (e.code === 'ArrowDown') { e.preventDefault(); setVolume(parseFloat(volumeSlider.value) - 5); }
+  });
+
+  var BAR_COUNT = 64;
+  var smoothed = new Float32Array(BAR_COUNT);
+
+  function resizeCanvas() {
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 600, h = canvas.clientHeight || 180;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+  }
+
+  function drawSpectrum() {
+    requestAnimationFrame(drawSpectrum);
+    resizeCanvas();
+    var W = canvas.width, H = canvas.height;
+    ctx2d.clearRect(0, 0, W, H);
+    var active = analyser && !audio.paused;
+    if (active) analyser.getByteFrequencyData(freqData);
+    var usable = freqData ? Math.floor(freqData.length * 0.7) : 0;
+    var gap = W * 0.004, barW = (W - gap * (BAR_COUNT + 1)) / BAR_COUNT;
+    var grad = ctx2d.createLinearGradient(0, H, 0, 0);
+    grad.addColorStop(0, '#4fd1c5'); grad.addColorStop(0.6, '#7f9cf5'); grad.addColorStop(1, '#f687b3');
+    ctx2d.fillStyle = grad;
+    for (var i = 0; i < BAR_COUNT; i++) {
+      var v = 0;
+      if (active && usable) {
+        var start = Math.floor(Math.pow(i / BAR_COUNT, 1.6) * usable);
+        var end = Math.max(start + 1, Math.floor(Math.pow((i + 1) / BAR_COUNT, 1.6) * usable));
+        var sum = 0; for (var k = start; k < end; k++) sum += freqData[k];
+        v = sum / (end - start) / 255;
+      }
+      smoothed[i] = v > smoothed[i] ? v : smoothed[i] * 0.88;
+      var bh = Math.max(2 * (window.devicePixelRatio || 1), smoothed[i] * (H - 8));
+      var x = gap + i * (barW + gap);
+      var r = Math.min(barW / 2, 4);
+      ctx2d.beginPath();
+      ctx2d.moveTo(x, H); ctx2d.lineTo(x, H - bh + r);
+      ctx2d.quadraticCurveTo(x, H - bh, x + r, H - bh);
+      ctx2d.lineTo(x + barW - r, H - bh);
+      ctx2d.quadraticCurveTo(x + barW, H - bh, x + barW, H - bh + r);
+      ctx2d.lineTo(x + barW, H); ctx2d.closePath(); ctx2d.fill();
+    }
+  }
+  drawSpectrum();
+
+  // ゲイン曲線の先読み（再生中・背景タブ両方に対応）
+  setInterval(function () {
+    scheduleGain();
+    var n = nowMs();
+    if (n - lastAgcUpdate > 200) { lastAgcUpdate = n; updateAgcDisplay(); }
+  }, 150);
+
+  setVolume(80); setLoopMode('off'); setShuffle(false); applySpeed(); renderPlaylist(); updatePlayButton();
+  updateAgcDisplay();
+
+  function makeWavFile(name, freq, seconds) {
+    var sr = 8000, n = Math.floor(sr * seconds);
+    var buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+    var ws = function (o, s) { for (var i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    ws(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * freq * i / sr) * 12000), true);
+    return new File([buf], name, { type: 'audio/wav' });
+  }
+  function waitUntil(fn, ms) {
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function poll() { if (fn()) resolve(true); else if (Date.now() - t0 > ms) resolve(false); else setTimeout(poll, 30); })();
+    });
+  }
+  async function runSelfTest() {
+    var pass = 0, fails = [];
+    var check = function (cond, msg) { if (cond) { pass++; console.log('[PASS] ' + msg); } else { fails.push(msg); console.error('[FAIL] ' + msg); } };
+    try {
+      var r = addFiles([makeWavFile('test-a.wav', 440, 2), makeWavFile('test-b.wav', 660, 1.5), makeWavFile('test-c.wav', 880, 1), new File(['hello'], 'readme.txt', { type: 'text/plain' })]);
+      check(r.added === 3 && r.skipped === 1 && tracks.length === 3, 'addFiles: 3 audio added, 1 non-audio skipped');
+      check(currentIndex === 0 && trackTitle.textContent === 'test-a', 'first track auto-selected');
+      await playIndex(0, true);
+      check(await waitUntil(function () { return audio.readyState >= 1; }, 3000), 'metadata loaded');
+      check(Math.abs(audio.duration - 2) < 0.1, 'duration ≈ 2s (' + audio.duration.toFixed(2) + ')');
+      check(await waitUntil(function () { return tracks.every(function (t) { return t.duration > 0; }); }, 4000), 'playlist durations loaded: ' + tracks.map(function (t) { return t.duration.toFixed(1); }).join(','));
+      check(analyser !== null, 'AudioContext + AnalyserNode created (spectrum)');
+      check(agcNode !== null && volNode !== null, 'AGC chain created (agc -> vol)');
+      check(!audio.paused || autoplayBlocked, 'play() started (paused=' + audio.paused + ', autoplayBlocked=' + autoplayBlocked + ')');
+      check(playBtn.textContent === (audio.paused ? '▶' : '⏸'), 'play button reflects state');
+
+      // アップロード時解析
+      check(await waitUntil(function () { return tracks[0].analysisState === 'done'; }, 10000), 'upload-time analysis completed (' + tracks[0].analysisState + ')');
+      check(tracks[0].env && tracks[0].env.length > 10, 'gain envelope computed: ' + (tracks[0].env ? tracks[0].env.length : 0) + ' points');
+      var gv = gainValueAt(tracks[0], 1.0);
+      check(Math.abs(gv - 0.5) < 0.12, 'envelope gain ≈ 0.50 for loud test tone (' + gv.toFixed(3) + ')');
+      check(await waitUntil(function () { return chain && chain.cursor >= 1.0; }, 3000), 'gain curve scheduled (cursor=' + (chain ? chain.cursor.toFixed(2) : 'n/a') + 's)');
+      check(chain && chain.ctxEnd > audioCtx.currentTime, 'gain curve is ahead of the playhead');
+
+      speedSelect.value = '1.5'; speedSelect.dispatchEvent(new Event('change'));
+      check(audio.playbackRate === 1.5, 'speed 1.5x applied');
+      volumeSlider.value = 40; volumeSlider.dispatchEvent(new Event('input'));
+      check(Math.abs(userVolume - 0.4) < 0.001 && volumeValue.textContent === '40%', 'volume 40% applied');
+      await waitUntil(function () { return Math.abs(volNode.gain.value - 0.4) < 0.02; }, 1000);
+      check(Math.abs(volNode.gain.value - 0.4) < 0.02, 'volume applied to volNode (' + volNode.gain.value.toFixed(3) + ')');
+      muteBtn.click(); check(audio.muted === true && muteBtn.textContent === '🔇', 'mute on');
+      muteBtn.click(); check(audio.muted === false, 'mute off');
+      seekBar.value = 500; seekBar.dispatchEvent(new Event('input')); seekBar.dispatchEvent(new Event('change'));
+      check(await waitUntil(function () { return Math.abs(audio.currentTime - 1) < 0.25; }, 2000), 'seek to 50% → currentTime ≈ 1s (' + audio.currentTime.toFixed(2) + ')');
+      loopBtn.click(); check(loopMode === 'all' && !audio.loop, 'loop → all');
       loopBtn.click(); check(loopMode === 'one' && audio.loop === true, 'loop → one (audio.loop=true)');
       loopBtn.click(); check(loopMode === 'off' && audio.loop === false, 'loop → off');
       shuffleBtn.click(); check(shuffle === true && shuffleBtn.classList.contains('active'), 'shuffle on');
