@@ -166,8 +166,9 @@ h1 {
   padding:1.4rem;
   display:flex;
   flex-direction:column;
-  color:inherit;
+  color:var(--text);
   text-decoration:none;
+  text-align:left;
   position:relative;
   overflow:hidden;
   cursor:pointer;
@@ -177,6 +178,10 @@ h1 {
   transform:translateY(-4px);
   background:var(--hover);
   border-color:var(--accent);
+}
+.card:focus-visible {
+  outline:2px solid var(--accent2);
+  outline-offset:3px;
 }
 .card::after {
   content:"";
@@ -190,7 +195,7 @@ h1 {
 .card[data-category="racing"] {--tag-color:var(--racing)}
 .card[data-category="puzzle"] {--tag-color:var(--puzzle)}
 .card-icon {font-size:2rem;margin-bottom:.75rem}
-.card-title {font-size:1.15rem;font-weight:700}
+.card-title {font-size:1.15rem;font-weight:700;word-break:break-word}
 .card-desc {
   color:var(--muted);
   font-size:.88rem;
@@ -206,6 +211,20 @@ h1 {
   border-radius:6px;
   background:color-mix(in srgb,var(--tag-color) 20%,transparent);
   color:var(--tag-color);
+}
+.card-newtab {
+  position:absolute;
+  right:.9rem;
+  bottom:.85rem;
+  font-size:.85rem;
+  color:var(--muted);
+  opacity:.6;
+  transition:.2s;
+}
+.card:hover .card-newtab,
+.card:focus-visible .card-newtab {
+  opacity:1;
+  color:var(--accent2);
 }
 .empty {
   grid-column:1/-1;
@@ -291,7 +310,7 @@ footer {
 
   <div class="category-heading" style="margin-top:0">
     <h2 id="list-heading">すべて</h2>
-    <p>起動したい作品を選択してください。</p>
+    <p>起動したい作品を選択してください。クリックで新しいタブで開きます。</p>
   </div>
 
   <div class="controls">
@@ -354,11 +373,11 @@ const items = [
 ];
 
 const categoryNames = {
-all:"すべて",
-game:"ゲーム",
-puzzle:"パズル",
-racing:"レーシング",
-tool:"ツール"
+  all:"すべて",
+  game:"ゲーム",
+  puzzle:"パズル",
+  racing:"レーシング",
+  tool:"ツール"
 };
 const categoryScreen = document.getElementById("category-screen");
 const listScreen = document.getElementById("list-screen");
@@ -383,6 +402,19 @@ window.addEventListener("popstate", () => {
 });
 function categoryLabel(category) {
   return categoryNames[category] || category;
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+// パスの空白や日本語ファイル名をそのまま扱えるよう、パス区切りのみ残してエンコードする
+function itemUrl(path) {
+  return String(path).split("/").map(segment => encodeURIComponent(segment)).join("/");
 }
 function selectCategory(category) {
   currentCategory = category;
@@ -437,22 +469,19 @@ function render() {
     grid.innerHTML = '<div class="empty">該当する作品がありません。</div>';
     return;
   }
-  grid.innerHTML = filtered.map((item,index) => `
-    <button class="card" type="button" data-index="${items.indexOf(item)}" data-category="${item.category}">
-      <div class="card-icon">${item.icon}</div>
-      <div class="card-title">${item.title}</div>
-      <div class="card-desc">${item.desc}</div>
+  // 作品カード＝リンク。クリック / Ctrl+クリック / 中クリックで
+  // ブラウザ標準の「新タブで開く」がそのまま使える（ポップアップ遮断にも依存しない）。
+  grid.innerHTML = filtered.map(item => `
+    <a class="card" href="${itemUrl(item.path)}" target="_blank" rel="noopener noreferrer"
+       data-category="${escapeHtml(item.category)}"
+       title="${escapeHtml(item.title)} を新しいタブで開く">
+      <div class="card-icon">${escapeHtml(item.icon)}</div>
+      <div class="card-title">${escapeHtml(item.title)}</div>
+      <div class="card-desc">${escapeHtml(item.desc)}</div>
       <span class="card-tag">${categoryLabel(item.category)}</span>
-    </button>
+      <span class="card-newtab" aria-hidden="true">↗</span>
+    </a>
   `).join("");
-  grid.querySelectorAll(".card").forEach(button => {
-    button.addEventListener("click", () => {
-      launchApp(items[Number(button.dataset.index)]);
-    });
-  });
-}
-function launchApp(item) {
-  window.open(item.path, "_blank", "noopener,noreferrer");
 }
 render();
 </script>
