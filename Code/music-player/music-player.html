@@ -85,7 +85,7 @@
   .playlist .remove:hover { color: var(--danger); background: #2b1f24; }
   .empty { color: var(--muted); text-align: center; padding: 18px 0; font-size: .9rem; }
 
-  .agc-info { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 8px; min-height: 1.2em; }
+  .agc-info { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 8px; min-height: 1.2em; line-height: 1.6; }
   .agc-info span { color: var(--accent); }
 
   @media (max-width: 520px) {
@@ -212,44 +212,40 @@
   var autoplayBlocked = false;
 
   /* =====================================================================
-     自動音量調整（AGC）
+     自動音量調整（静的正規化）
      ---------------------------------------------------------------------
-     旧方式: 再生中に AnalyserNode（ゲイン適用後）の出力を毎フレーム測り、
-     そのままゲインを戻す → 自分自身の出力を測るフィードバックループになり、
-     音量感が揺れたり、外側へ振動して「不安定」になる。
+     方針: 曲全体を 1 個の「平均音量」で評価し、基準(60 dB)へそろえる
+           一定ゲインだけを使う。時間によってゲインが一切変わらないので、
+           曲中の強弱や変化はそのまま残り、膨張（波）や呼吸は発生しない。
 
-     新しい方式:
-       1) アップロード直後にファイルをデコードし、
-          ソース信号（ゲイン適用前）から「ゲイン包絡（envelope）」を一度だけ計算する。
-       2) 計算は次の段を通り、段差のない連続的な曲線を得る。
-         - レベル検出器（速いアタック／遅いリリース）
-         - ピーク天井（クリッピング防止）
-         - 最終ゲインの非対称ワン・ポール（下に速く／上に遅く）
-         入力した自分の出力を測らないのでフィードバックループは発生しない。
-          ゲインは連続した曲線なので再生中に書き換えが起きず、音量が揺れない。
-       3) 再生中は AudioParam.setValueCurveAtTime で「先に計算した曲線」を
-          流すだけ。毎フレームの実測もゲインの書き換えもしないので安定する。
+       L(t) : 曲中の瞬間の音量 (dB)
+       A    : 曲全体の平均音量 (dB)
+       D(t) = L(t) - A                <- 曲中の強弱（この差を保つ）
+       出力の瞬間の音量 = 基準(60 dB) + D(t)
+       必要なゲイン G(t) = (基準 + D(t)) - L(t) = 基準 - A
+                          -> 時間によらない「一定ゲイン」
+
+     手順:
+       1) アップロード直後にファイルをデコードし、各 50ms の音量とピークを
+          測るだけ（動的なフィルタは使わない）。
+       2) 無関係音を除いた曲全体の平均音量 A を求め、基準との差から一定ゲイン
+          を確定する（ピークを超える場合はクリップしない範囲に制限）。
+       3) 再生中はその一定ゲインを AudioParam へ流すだけ。毎フレームの実測も
+          ゲインの書き換えもしないので安定する。
        4) 常に 10 秒分（LOOKAHEAD）を先読みしてスケジュールする。
-          解析が再生に追いつかない場合は、直前のゲイン値を保持したまま
-          追い上了ら続きを接続する（揺らさない）。
      ===================================================================== */
   var AGC = {
-    HOP: 0.05,            // 解析ホップ（秒）
-    RATE: 20,             // 包絡の制御周波数 (Hz)
-    TARGET_RMS: 0.13,     // 目標 RMS
-    MIN_FACTOR: 0.25,     // 最大減衰
-    MAX_FACTOR: 6.0,      // 最大増幅
-    SILENCE: 0.0015,      // 無音とみなす RMS
-    CEILING: 0.95,        // ピーク上限（クリッピング防止）
-    LEVEL_ATTACK: 0.05,   // レベル検出器: 上昇
-    LEVEL_RELEASE: 0.60,  // レベル検出器: 下降
-    PEAK_ATTACK: 0.01,
-    PEAK_RELEASE: 0.25,
-    GAIN_ATTACK: 0.08,    // ゲイン: 下げる（速い）
-    GAIN_RELEASE: 0.30,   // ゲイン: 上げる（遅い）
-    SEGMENT: 10,          // 1 セグメント = 10 秒
-    LOOKAHEAD: 10,        // 常時先読みする秒数
-    ANALYSIS_BUDGET_MS: 6 // 1 回の解析で使う時間（UI を止めないよう分割）
+    HOP: 0.05,             // 解析ホップ（秒）
+    RATE: 20,              // 制御周波数 (Hz)
+    REF_DB: 60,            // 基準（dB）: 曲全体の平均音量の目標
+    REF_AVG_RMS: 0.2,      // 基準 60 dB に対応する曲全体の平均 RMS（-14 dBFS）
+    GATE_REL_DB: 20,       // 平均計算の相対ゲート（無音・無関係部分を外す）
+    GATE_ABS_DB: -70,      // 平均計算の絶対ゲート
+    PEAK_CEILING_DB: -0.5, // 補正後のピーク上限（クリッピング防止）
+    MAX_ATTEN_DB: -60,     // 最大減衰
+    SEGMENT: 10,           // 1 セグメント = 10 秒
+    LOOKAHEAD: 10,         // 常時先読みする秒数
+    ANALYSIS_BUDGET_MS: 6  // 1 回の解析で使う時間（UI を止めないよう分割）
   };
   var userVolume = 0.8;          // ユーザー音量（0.0 - 1.0）
   var chain = null;              // ゲイン曲線のスケジュール状態
@@ -419,6 +415,7 @@
       badge.className = 'badge ' + badgeClass(t);
       badge.textContent = badgeText(t);
       if (t.analysisError) badge.title = t.analysisError;
+      else if (t.analysisState === 'done') badge.title = '曲平均 ' + fmtDb(t.avgDb) + ' → 基準 ' + AGC.REF_DB + ' dB / 補正 ' + fmtDb(t.gainDb) + '（一定ゲイン・強弱はそのまま）';
       var rm = document.createElement('button'); rm.className = 'remove'; rm.type = 'button'; rm.title = '削除'; rm.textContent = '✕';
       rm.addEventListener('click', function (e) { e.stopPropagation(); removeTrack(i); });
       li.appendChild(idx); li.appendChild(name); li.appendChild(path); li.appendChild(dur); li.appendChild(badge); li.appendChild(rm);
@@ -434,7 +431,7 @@
   }
   function badgeText(t) {
     switch (t.analysisState) {
-      case 'done': return '✓ 調整済';
+      case 'done': return '✓ ' + fmtDb(t.gainDb);
       case 'error': return '⚠ 解析不可';
       case 'decoding': return '⏳ デコード';
       case 'analyzing': return '⏳ 解析 ' + Math.round(t.analysisProgress * 100) + '%';
@@ -509,13 +506,8 @@
     var hops = Math.max(1, Math.ceil(n / hop));
     var chans = [];
     for (var c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
-    var aLevelAtt = 1 - Math.exp(-AGC.HOP / AGC.LEVEL_ATTACK);
-    var aLevelRel = 1 - Math.exp(-AGC.HOP / AGC.LEVEL_RELEASE);
-    var aPeakAtt = 1 - Math.exp(-AGC.HOP / AGC.PEAK_ATTACK);
-    var aPeakRel = 1 - Math.exp(-AGC.HOP / AGC.PEAK_RELEASE);
-    var aGainAtt = 1 - Math.exp(-AGC.HOP / AGC.GAIN_ATTACK);
-    var aGainRel = 1 - Math.exp(-AGC.HOP / AGC.GAIN_RELEASE);
-    var st = { level: 0, peak: 0, gain: 1, env: new Float32Array(hops), done: 0, hops: hops };
+    // 各ホップ(50ms)の音量と、ピークを測るだけ。動的なフィルタは使わない。
+    var st = { levels: new Float32Array(hops), peakAbs: 0, done: 0, hops: hops };
     st.step = function (budgetMs) {
       var t0 = nowMs();
       while (st.done < hops) {
@@ -531,27 +523,8 @@
             if (av > pk) pk = av;
           }
         }
-        var rms = cnt > 0 ? Math.sqrt(sum / cnt) : 0;
-        // レベル検出器（上昇は速く、下降は遅く＝呼吸を抑える）
-        if (rms > st.level) st.level += (rms - st.level) * aLevelAtt;
-        else st.level += (rms - st.level) * aLevelRel;
-        // ピーク検出器（天井判定用）
-        if (pk > st.peak) st.peak += (pk - st.peak) * aPeakAtt;
-        else st.peak += (pk - st.peak) * aPeakRel;
-        var target;
-        if (st.level < AGC.SILENCE) {
-          target = st.gain;                       // 無音では値を保持（ゲインの揺れを防ぐ）
-        } else {
-          target = AGC.TARGET_RMS / st.level;
-          if (target < AGC.MIN_FACTOR) target = AGC.MIN_FACTOR;
-          if (target > AGC.MAX_FACTOR) target = AGC.MAX_FACTOR;
-          var ceilG = AGC.CEILING / Math.max(st.peak, 1e-6);
-          if (ceilG < target) target = ceilG;    // クリッピングしない範囲に制限
-        }
-        // 最終ゲインは非対称のワン・ポールで連続的に（段差を作らない）
-        var a = (target < st.gain) ? aGainAtt : aGainRel;
-        st.gain += (target - st.gain) * a;
-        st.env[i] = st.gain;
+        st.levels[i] = cnt > 0 ? Math.sqrt(sum / cnt) : 0;
+        if (pk > st.peakAbs) st.peakAbs = pk;
         st.done++;
         if (nowMs() - t0 > budgetMs) break;
       }
@@ -559,6 +532,58 @@
     };
     st.release = function () { chans = null; };
     return st;
+  }
+
+  /* ---------------------------------------------------------------------
+     曲全体の平均音量から「一定ゲイン」を求める
+     -------------------------------------------------------------------
+       L(t) : 曲中の瞬間の音量 (dB)
+       A    : 曲全体の平均音量 (dB)
+       D(t) = L(t) - A                <- 曲中の強弱（この差を保つ）
+       出力の瞬間の音量 = 基準(60 dB) + D(t)
+       必要なゲイン G(t) = (基準 + D(t)) - L(t) = 基準 - A
+                          -> 時間によらない「一定ゲイン」
+
+     時間によってゲインが一切変わらないので、曲中の強弱や変化はそのまま残り、
+     膨張（波）や呼吸は発生しない。
+     ------------------------------------------------------------------- */
+  function computeStaticGain(track, an) {
+    var levels = an.levels, n = an.hops, i;
+    var sumAll = 0;
+    for (i = 0; i < n; i++) sumAll += levels[i] * levels[i];
+    var ungated = Math.sqrt(sumAll / Math.max(1, n));
+    var ungatedDb = 20 * Math.log10(Math.max(ungated, 1e-9));
+    // 無音や無関係な低音の部分を除いて平均を取る
+    var gateDb = Math.max(ungatedDb - AGC.GATE_REL_DB, AGC.GATE_ABS_DB);
+    var sum = 0, cnt = 0;
+    for (i = 0; i < n; i++) {
+      var db = 20 * Math.log10(Math.max(levels[i], 1e-9));
+      if (db >= gateDb) { sum += levels[i] * levels[i]; cnt++; }
+    }
+    var avgRms = cnt > 0 ? Math.sqrt(sum / cnt) : ungated;
+    var avgDb = 20 * Math.log10(Math.max(avgRms, 1e-9));
+    var peakDb = 20 * Math.log10(Math.max(an.peakAbs, 1e-9));
+    // 基準(60 dB)へそろえる一定ゲイン
+    var gainDb = 20 * Math.log10(AGC.REF_AVG_RMS / Math.max(avgRms, 1e-9));
+    var peakLimitDb = AGC.PEAK_CEILING_DB - peakDb;
+    var limited = false;
+    if (gainDb > peakLimitDb) { gainDb = peakLimitDb; limited = true; }  // クリップさせない
+    if (gainDb < AGC.MAX_ATTEN_DB) gainDb = AGC.MAX_ATTEN_DB;
+    var gain = Math.pow(10, gainDb / 20);
+    // 包絡は一定ゲインで埋める（差 D(t) がそのまま残るので強弱は保たれる）
+    var env = new Float32Array(n);
+    for (i = 0; i < n; i++) env[i] = gain;
+    track.env = env;
+    track.levels = an.levels;
+    track.envDone = n;
+    track.envTotal = n;
+    track.avgRms = avgRms;
+    track.avgDb = avgDb;
+    track.avgDisplayDb = AGC.REF_DB + 20 * Math.log10(Math.max(avgRms, 1e-9) / AGC.REF_AVG_RMS);
+    track.peakDb = peakDb;
+    track.gainDb = gainDb;
+    track.gainConst = gain;
+    track.peakLimited = limited;
   }
 
   function queueAnalysis(track) {
@@ -606,7 +631,7 @@
       if (track.cancelled) return;
       if (!(track.duration >= 0)) track.duration = buf.duration;
       var an = createAnalyzer(buf);
-      track.env = an.env;
+      track.env = null;
       track.envDone = 0;
       track.envTotal = an.hops;
       track.analysisState = 'analyzing';
@@ -623,6 +648,8 @@
       }
       track.envDone = an.hops;
       track.analysisProgress = 1;
+      // 曲全体の平均音量から一定ゲインを確定する（包絡はここで完成する）
+      computeStaticGain(track, an);
       track.analysisState = 'done';
       an.release();
       // すでに再生中なら、いま位置から曲線を組み直す
@@ -641,6 +668,15 @@
   /* =====================================================================
      ゲイン曲線のスケジュール（常に 10 秒先まで先読み）
      ===================================================================== */
+  function fmtDb(v) { if (!isFinite(v)) return '--'; return (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB'; }
+  // ある瞬間の音量 (dBFS)
+  function levelAt(t, pos) {
+    if (!t || !t.levels || !t.envTotal) return NaN;
+    var i = Math.round(pos * AGC.RATE);
+    if (i < 0) i = 0;
+    if (i >= t.envTotal) i = t.envTotal - 1;
+    return 20 * Math.log10(Math.max(t.levels[i], 1e-9));
+  }
   function gainValueAt(t, pos) {
     if (!t || !t.env || !t.envDone) return 1.0;
     var i = Math.round(pos * AGC.RATE);
@@ -723,16 +759,22 @@
       else if (t.analysisState === 'analyzing') label = '解析中… ' + Math.round(t.analysisProgress * 100) + '%';
       else if (t.analysisState === 'queued') label = '解析待ち';
       else if (t.analysisState === 'error') label = '解析不可（無調整で再生）';
-      else if (t.analysisState === 'done') {
-        label = (chain && chain.lagging) ? '調整済み・解析が追いついていません' : '調整済み・10秒先まで先読み';
-      }
+      else if (t.analysisState === 'done') label = '調整済み・一定ゲイン（強弱はそのまま）';
     }
     var g = 1.0;
     if (agcNode) g = agcNode.gain.value;
     else if (t) g = gainValueAt(t, audio.currentTime || 0);
     var db = 20 * Math.log10(Math.max(g, 0.001));
     var sign = db >= 0 ? '+' : '';
-    agcInfoEl.textContent = label + ' / ×' + g.toFixed(2) + ' (' + sign + db.toFixed(1) + ' dB)';
+    var txt = label + ' / ×' + g.toFixed(3) + ' (' + sign + db.toFixed(1) + ' dB)';
+    if (t && t.analysisState === 'done') {
+      var now = levelAt(t, audio.currentTime || 0);
+      var dev = now - t.avgDb;   // 瞬間の音量と曲全体の平均音量との差（保持される）
+      txt += ' / 曲平均 ' + fmtDb(t.avgDb) + ' → 基準 ' + AGC.REF_DB + ' dB（補正 ' + fmtDb(t.gainDb) + '）'
+           + ' / 現在 ' + fmtDb(now) + '（差 ' + fmtDb(dev) + '）';
+      if (t.peakLimited) txt += ' / ピーク上限で補正量を制限';
+    }
+    agcInfoEl.textContent = txt;
   }
 
   function applySpeed() {
@@ -1010,8 +1052,15 @@
       // アップロード時解析
       check(await waitUntil(function () { return tracks[0].analysisState === 'done'; }, 10000), 'upload-time analysis completed (' + tracks[0].analysisState + ')');
       check(tracks[0].env && tracks[0].env.length > 10, 'gain envelope computed: ' + (tracks[0].env ? tracks[0].env.length : 0) + ' points');
+      // 一定ゲインであること（曲中の強弱・変化がそのまま保たれる）
+      var envArr = tracks[0].env, flat = true;
+      for (var ei = 1; ei < envArr.length; ei++) { if (Math.abs(envArr[ei] - envArr[0]) > 1e-6) { flat = false; break; } }
+      check(flat, 'gain is constant over the whole track (dynamics preserved)');
       var gv = gainValueAt(tracks[0], 1.0);
-      check(Math.abs(gv - 0.5) < 0.12, 'envelope gain ≈ 0.50 for loud test tone (' + gv.toFixed(3) + ')');
+      check(Math.abs(gv - 0.773) < 0.05, 'constant gain ≈ 0.773 for the test tone (' + gv.toFixed(3) + ')');
+      check(Math.abs(tracks[0].avgDb - (-11.72)) < 0.6, 'whole-track average level measured (' + tracks[0].avgDb.toFixed(2) + ' dBFS)');
+      check(Math.abs((tracks[0].avgDisplayDb + tracks[0].gainDb) - AGC.REF_DB) < 0.01,
+            'average level aligned to the ' + AGC.REF_DB + ' dB reference (' + tracks[0].avgDisplayDb.toFixed(2) + ' dB)');
       check(await waitUntil(function () { return chain && chain.cursor >= 1.0; }, 3000), 'gain curve scheduled (cursor=' + (chain ? chain.cursor.toFixed(2) : 'n/a') + 's)');
       check(chain && chain.ctxEnd > audioCtx.currentTime, 'gain curve is ahead of the playhead');
 
@@ -1064,7 +1113,10 @@
     tracks: function () { return tracks; },
     chain: function () { return chain; },
     gainValueAt: gainValueAt,
+    levelAt: levelAt,
     gain: function () { return agcNode ? agcNode.gain.value : 1; },
+    analyser: function () { return analyser; },
+    agcConfig: function () { return AGC; },
     ctxTime: function () { return audioCtx ? audioCtx.currentTime : 0; },
     mediaTime: function () { return audio.currentTime; },
     state: function () {
