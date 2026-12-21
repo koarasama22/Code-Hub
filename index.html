@@ -369,7 +369,7 @@ const items = [
 {title:"Camera OCR",desc:"カメラの文字をテキスト化する。",path:"Code/Camera OCR/index.html",icon:"📷",category:"tool",tags:["ツール"]},
 {title:"Blue Screen",desc:"ダミーブルースクリーンです。",path:"Code/Blue Screen/Blue Screen.html",icon:"🟦",category:"tool",tags:["ツール"]},
 {title:"Black-Shutdown",desc:"背景が黒色のダミーシャットダウンです。",path:"Code/Shutdown/Black-Shutdown.html",icon:"🔚",category:"tool",tags:["ツール"]},
-{title:"Blue-Shutdown",desc:"背景が青色のダミーシャットダウンです。",path:"Code/Shutdown/Blue-Shutdown.html",icon:"🔚",category:"tool",tags:["ツール"]}
+{title:"Blue-Shutdown",desc:"背景が青色のダミーシャットダウンです。",path:"Code/Shutdown/Blue-Shutdown.html",icon:"🔚",category:"tool",tags:["ツール"]},
 {title:"Web Roulette",desc:"ルーレットを回してランダムに選択できるツール。",path:"Code/roulette/index.html",icon:"🎯",category:"tool",tags:["ルーレット","抽選"]},
 ];
 
@@ -413,7 +413,6 @@ function escapeHtml(value) {
     "'":"&#39;"
   })[char]);
 }
-// パスの空白や日本語ファイル名をそのまま扱えるよう、パス区切りのみ残してエンコードする
 function itemUrl(path) {
   return String(path).split("/").map(segment => encodeURIComponent(segment)).join("/");
 }
@@ -470,8 +469,6 @@ function render() {
     grid.innerHTML = '<div class="empty">該当する作品がありません。</div>';
     return;
   }
-  // 作品カード＝リンク。クリック / Ctrl+クリック / 中クリックで
-  // ブラウザ標準の「新タブで開く」がそのまま使える（ポップアップ遮断にも依存しない）。
   grid.innerHTML = filtered.map(item => `
     <a class="card" href="${itemUrl(item.path)}" target="_blank" rel="noopener noreferrer"
        data-category="${escapeHtml(item.category)}"
