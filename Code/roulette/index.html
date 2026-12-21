@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Web ルーレット</title>
+  <style>
+    :root {
+      --bg: #f7f8fc;
+      --card: #ffffff;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --accent: #e94560;
+      --border: #e5e7eb;
+      --shadow: 0 8px 30px rgba(0,0,0,0.08);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      font-family: "Hiragino Sans", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 12px 48px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .header {
+      width: min(420px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .title-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #titleText {
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    #titleText:hover { color: var(--accent); }
+
+    #titleInput {
+      display: none;
+      flex: 1;
+      font-size: 1.15rem;
+      font-weight: 700;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 4px 10px;
+      outline: none;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: background 0.15s, transform 0.1s;
+      color: var(--text);
+    }
+
+    .icon-btn:hover { background: #f3f4f6; }
+    .icon-btn:active { transform: scale(0.94); }
+
+    .wheel-area {
+      position: relative;
+      width: min(360px, 92vw);
+      height: min(360px, 92vw);
+      margin: 12px 0 20px;
+      user-select: none;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 26px solid var(--accent);
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.25));
+    }
+
+    .pointer::before {
+      content: "";
+      position: absolute;
+      top: -26px;
+      left: -5px;
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 6px #fff,
+        0 0 0 10px #e5e7eb,
+        0 12px 40px rgba(0,0,0,0.12);
+      cursor: pointer;
+      transition: transform 0.05s linear;
+    }
+
+    .main-actions {
+      display: flex;
+      gap: 10px;
+      width: min(360px, 92vw);
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 12px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-spin {
+      background: linear-gradient(135deg, #e94560, #d63851);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(233, 69, 96, 0.35);
+    }
+
+    .btn-spin:hover:not(:disabled) {
+      box-shadow: 0 6px 22px rgba(233, 69, 96, 0.45);
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      flex: 0.55;
+    }
+
+    .history-panel {
+      width: min(420px, 100%);
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    .history-header h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .history-header .count {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 20px;
+      margin-left: 6px;
+    }
+
+    .history-actions button {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .history-actions button:hover { background: #f3f4f6; }
+
+    .history-list {
+      list-style: none;
+      max-height: 180px;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    .history-list:empty::after {
+      content: "回した結果がここに順番に残ります。";
+      display: block;
+      padding: 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .history-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 0.9rem;
+    }
+
+    .history-list li:last-child { border-bottom: none; }
+
+    .history-list .num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .history-list .hname {
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .result-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%) translateY(140%);
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+      z-index: 100;
+      min-width: min(320px, 90vw);
+      text-align: center;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid var(--border);
+    }
+
+    .result-banner.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .result-banner .label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .result-banner .name {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .result-banner .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .result-banner .mini-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .result-banner .mini-btn.hide-btn {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    .result-banner .mini-btn.close-btn {
+      background: #f3f4f6;
+    }
+
+    .panel {
+      width: min(420px, 100%);
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    .panel-header h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+    }
+
+    #listInput {
+      width: 100%;
+      min-height: 140px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: vertical;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    #listInput:focus { border-color: var(--accent); }
+
+    .panel-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-actions .btn {
+      flex: none;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .secret-panel {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 300px;
+      background: #1a1a2e;
+      color: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      z-index: 200;
+      box-shadow: 0 16px 50px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+      font-size: 0.9rem;
+    }
+
+    .secret-panel.open { display: block; }
+
+    .secret-panel h3 {
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      opacity: 0.85;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .secret-panel label {
+      display: block;
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+
+    .secret-panel select,
+    .secret-panel textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.35);
+      color: #fff;
+      font-size: 0.9rem;
+      appearance: none;
+      font-family: inherit;
+    }
+
+    .secret-panel select option { background: #1a1a2e; }
+
+    .secret-panel textarea {
+      min-height: 100px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .secret-panel .sec-hint {
+      font-size: 0.72rem;
+      opacity: 0.55;
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    .secret-panel .close-sec {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .secret-panel .sec-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .secret-panel .sec-actions button {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .secret-panel .sec-actions button:hover {
+      background: rgba(255,255,255,0.18);
+    }
+
+    .hidden-list {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hidden-list span {
+      text-decoration: line-through;
+      margin-right: 8px;
+    }
+
+    body.fullscreen .panel,
+    body.fullscreen .history-panel,
+    body.fullscreen .header-actions .hide-on-fs,
+    body.fullscreen .kbd-hint {
+      display: none;
+    }
+
+    body.fullscreen .wheel-area {
+      width: min(480px, 85vw);
+      height: min(480px, 85vw);
+    }
+
+    .kbd-hint {
+      margin-top: 16px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+      opacity: 0.7;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      background: #f3f4f6;
+      font-size: 0.7rem;
+      font-family: ui-monospace, monospace;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #1a1a2e;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      z-index: 300;
+      transition: transform 0.3s;
+      pointer-events: none;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-wrap">
+      <div id="titleText">Web ルーレット</div>
+      <input type="text" id="titleInput" maxlength="40" />
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn hide-on-fs" id="editBtn" title="編集 (E)">✏️</button>
+      <button class="icon-btn" id="fsBtn" title="全画面 (F)">⛶</button>
+      <button class="icon-btn hide-on-fs" id="resetHiddenBtn" title="非表示をリセット (R)">↺</button>
+    </div>
+  </div>
+
+  <div class="wheel-area" id="wheelArea">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="500" height="500"></canvas>
+  </div>
+
+  <div class="main-actions">
+    <button class="btn btn-secondary" id="hideLastBtn" disabled>非表示</button>
+    <button class="btn btn-spin" id="spinBtn">回す！</button>
+  </div>
+
+
+  <div class="panel" id="editPanel" style="display:none;">
+    <div class="panel-header">
+      <h2>リスト編集</h2>
+      <button class="icon-btn" id="closeEditBtn" style="width:30px;height:30px;font-size:0.9rem;">✕</button>
+    </div>
+    <div class="panel-body">
+      <textarea id="listInput" placeholder="1行に1つずつ入力&#10;例:&#10;太郎&#10;花子&#10;次郎"></textarea>
+      <p class="panel-hint">同じ名前を2回書くと確率が2倍になります。最大100件まで。</p>
+      <div class="hidden-list" id="hiddenDisplay"></div>
+      <div class="panel-actions">
+        <button class="btn btn-primary" id="applyListBtn">適用</button>
+        <button class="btn btn-ghost" id="defaultListBtn">デフォルト</button>
+        <button class="btn btn-ghost" id="clearDataBtn">データ消去</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-banner" id="resultBanner">
+    <div class="label">結果</div>
+    <div class="name" id="resultName"></div>
+    <div class="actions">
+      <button class="mini-btn hide-btn" id="bannerHideBtn">この項目を非表示</button>
+      <button class="mini-btn close-btn" id="bannerCloseBtn">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 秘密：当たる順番を固定 -->
+  <div class="secret-panel" id="secretPanel">
+    <h3>
+      <span>当たる順番を設定</span>
+      <button class="close-sec" id="closeSecretBtn">✕</button>
+    </h3>
+
+    <label>当たる順番</label>
+    <textarea id="forceOrderInput" placeholder="リストの名前を1行ずつ&#10;&#10;空欄＋固定解除で完全ランダム"></textarea>
+
+    <div class="sec-actions">
+      <button type="button" id="applyForceOrderBtn">この順番で固定</button>
+      <button type="button" id="clearForceOrderBtn">固定解除</button>
+    </div>
+
+    <p class="sec-hint">
+      上から書いた順に、回すたびに出ます。<br>
+      空欄のまま／固定解除なら完全ランダムです。<br>
+    </p>
+  </div>
+
+  <div class="kbd-hint">
+    <span class="kbd">Space</span> 回す　
+    <span class="kbd">S</span> 非表示　
+    <span class="kbd">R</span> リセット　
+    <span class="kbd">E</span> 編集　
+    <span class="kbd">F</span> 全画面
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_LIST = ["1", "2", "3", "4", "5"];
+    const COLORS = [
+      "#ef4444", "#f97316", "#eab308", "#22c55e",
+      "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899",
+      "#f43f5e", "#84cc16", "#06b6d4", "#a855f7"
+    ];
+
+    let allItems = [];
+    let hiddenSet = new Set();
+    let activeItems = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+    let lastResult = null;
+    let title = "Web ルーレット";
+    let forceQueue = [];
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const hideLastBtn = document.getElementById("hideLastBtn");
+    const resultBanner = document.getElementById("resultBanner");
+    const resultName = document.getElementById("resultName");
+    const listInput = document.getElementById("listInput");
+    const editPanel = document.getElementById("editPanel");
+    const forceOrderInput = document.getElementById("forceOrderInput");
+    const secretPanel = document.getElementById("secretPanel");
+    const titleText = document.getElementById("titleText");
+    const titleInput = document.getElementById("titleInput");
+    const hiddenDisplay = document.getElementById("hiddenDisplay");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function save() {
+      try {
+        localStorage.setItem("roulette_v3", JSON.stringify({
+          items: allItems,
+          hidden: [...hiddenSet],
+          title
+        }));
+      } catch (e) {}
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem("roulette_v3") || localStorage.getItem("roulette_v2");
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.items) && data.items.length) {
+          allItems = data.items;
+          hiddenSet = new Set(data.hidden || []);
+          title = data.title || "Web ルーレット";
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function rebuildActive() {
+      activeItems = allItems.filter(x => !hiddenSet.has(x));
+    }
+
+    function updateForceSelect() {
+    }
+
+    function updateHiddenDisplay() {
+      if (hiddenSet.size === 0) {
+        hiddenDisplay.innerHTML = "";
+        return;
+      }
+      hiddenDisplay.innerHTML = "非表示: " + [...hiddenSet].map(s => '<span>' + escapeHtml(s) + '</span>').join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function drawWheel() {
+      const size = canvas.width;
+      const center = size / 2;
+      const radius = center - 6;
+      const n = activeItems.length;
+
+      ctx.clearRect(0, 0, size, size);
+
+      if (n === 0) {
+        ctx.beginPath();
+        ctx.arc(center, center, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fill();
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "bold 18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("↑ から追加してください", center, center);
+        return;
+      }
+
+      const arc = (Math.PI * 2) / n;
+
+      for (let i = 0; i < n; i++) {
+        const start = i * arc - Math.PI / 2;
+        const end = start + arc;
+
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = COLORS[i % COLORS.length];
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.45)";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(start + arc / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#fff";
+        const fontSize = Math.max(13, Math.min(22, 160 / Math.sqrt(n)));
+        ctx.font = "bold " + fontSize + "px \"Hiragino Sans\", \"Noto Sans JP\", sans-serif";
+        ctx.shadowColor = "rgba(0,0,0,0.35)";
+        ctx.shadowBlur = 3;
+        let text = activeItems[i];
+        if (text.length > 12) text = text.slice(0, 11) + "…";
+        ctx.fillText(text, radius - 20, 6);
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(center, center, 32, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(center, center, 10, 0, Math.PI * 2);
+      ctx.fillStyle = "#e94560";
+      ctx.fill();
+    }
+
+    function applyRotation() {
+      canvas.style.transform = "rotate(" + currentRotation + "deg)";
+    }
+
+    function resolveTargetIndex() {
+      const n = activeItems.length;
+      if (n === 0) return -1;
+
+      while (forceQueue.length > 0) {
+        const name = forceQueue.shift();
+        const idx = activeItems.indexOf(name);
+        if (idx >= 0) return idx;
+      }
+
+      return Math.floor(Math.random() * n);
+    }
+
+    function spin() {
+      if (isSpinning || activeItems.length === 0) return;
+
+      isSpinning = true;
+      spinBtn.disabled = true;
+      hideLastBtn.disabled = true;
+      resultBanner.classList.remove("show");
+
+      const n = activeItems.length;
+      const targetIndex = resolveTargetIndex();
+      if (targetIndex < 0) {
+        isSpinning = false;
+        spinBtn.disabled = false;
+        return;
+      }
+
+      const extraSpins = 5 + Math.floor(Math.random() * 4);
+      const arcDeg = 360 / n;
+      const targetCenter = targetIndex * arcDeg + arcDeg / 2;
+      const currentNorm = ((currentRotation % 360) + 360) % 360;
+      let desiredNorm = (360 - targetCenter) % 360;
+      let delta = desiredNorm - currentNorm;
+      if (delta <= 0) delta += 360;
+      delta += extraSpins * 360;
+
+      const jitter = (Math.random() - 0.5) * arcDeg * 0.4;
+      delta += jitter;
+
+      const startRot = currentRotation;
+      const endRot = startRot + delta;
+      const duration = 4800 + Math.random() * 1800;
+      const startTime = performance.now();
+
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 5);
+      }
+
+      function frame(now) {
+        const t = Math.min((now - startTime) / duration, 1);
+        const eased = easeOutQuint(t);
+        currentRotation = startRot + (endRot - startRot) * eased;
+        applyRotation();
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          currentRotation = endRot;
+          applyRotation();
+          finish(targetIndex);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function finish(index) {
+      isSpinning = false;
+      spinBtn.disabled = false;
+      lastResult = activeItems[index];
+      hideLastBtn.disabled = false;
+
+      resultName.textContent = lastResult;
+      resultBanner.classList.add("show");
+
+      if (navigator.vibrate) navigator.vibrate(40);
+    }
+
+    function hideItem(name) {
+      if (!name) return;
+      hiddenSet.add(name);
+      rebuildActive();
+      updateForceSelect();
+      drawWheel();
+      applyRotation();
+      updateHiddenDisplay();
+      save();
+      hideLastBtn.disabled = true;
+      resultBanner.classList.remove("show");
+      showToast("「" + name + "」を非表示にしました");
+    }
+
+    function resetHidden() {
+      if (hiddenSet.size === 0) {
+        showToast("非表示の項目はありません");
+        return;
+      }
+      hiddenSet.clear();
+      rebuildActive();
+      updateForceSelect();
+      drawWheel();
+      applyRotation();
+      updateHiddenDisplay();
+      save();
+      showToast("非表示をリセットしました");
+    }
+
+    function applyForceOrder() {
+      const lines = forceOrderInput.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+
+      if (lines.length === 0) {
+        forceQueue = [];
+        showToast("順番固定を解除しました");
+        return;
+      }
+
+      forceQueue = lines.filter(name => allItems.includes(name));
+      if (forceQueue.length === 0) {
+        showToast("リストにある名前を書いてください");
+        return;
+      }
+      showToast(forceQueue.length + "回分の順番を固定しました");
+    }
+
+    function clearForceOrder() {
+      forceQueue = [];
+      forceOrderInput.value = "";
+      showToast("固定を解除しました（完全ランダム）");
+    }
+
+    function applyList() {
+      const lines = listInput.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0)
+        .slice(0, 100);
+
+      if (lines.length === 0) {
+        showToast("1つ以上入力してください");
+        return;
+      }
+
+      allItems = lines;
+      const set = new Set(allItems);
+      hiddenSet = new Set([...hiddenSet].filter(x => set.has(x)));
+      forceQueue = forceQueue.filter(x => set.has(x));
+      rebuildActive();
+      updateForceSelect();
+      drawWheel();
+      applyRotation();
+      updateHiddenDisplay();
+      save();
+      editPanel.style.display = "none";
+      updateForcePlaceholder();
+      showToast("リストを更新しました");
+    }
+
+    function setDefaultList() {
+      listInput.value = DEFAULT_LIST.join("\n");
+    }
+
+    function startEditTitle() {
+      titleInput.value = title;
+      titleText.style.display = "none";
+      titleInput.style.display = "block";
+      titleInput.focus();
+      titleInput.select();
+    }
+
+    function finishEditTitle() {
+      const v = titleInput.value.trim() || "Web ルーレット";
+      title = v;
+      titleText.textContent = title;
+      document.title = title;
+      titleInput.style.display = "none";
+      titleText.style.display = "block";
+      save();
+    }
+
+    let clickCount = 0;
+    let clickTimer = null;
+
+    function onCenterClick(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const dist = Math.hypot(x - cx, y - cy);
+      if (dist > rect.width * 0.12) return;
+
+      clickCount++;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => { clickCount = 0; }, 600);
+
+      if (clickCount >= 3) {
+        clickCount = 0;
+        secretPanel.classList.toggle("open");
+      }
+    }
+
+    function updateForcePlaceholder() {
+      if (!forceOrderInput) return;
+      if (allItems.length === 0) {
+        forceOrderInput.placeholder = "先にリストへ名前を追加してください";
+        return;
+      }
+      const sample = allItems.slice(0, Math.min(3, allItems.length));
+      forceOrderInput.placeholder = "例:\n" + sample.join("\n") + "\n\n空欄＋固定解除で完全ランダム";
+    }
+
+    function init() {
+      if (!load()) {
+        allItems = [];
+        hiddenSet = new Set();
+      }
+      rebuildActive();
+      titleText.textContent = title;
+      document.title = title;
+      listInput.value = allItems.join("\n");
+      if (allItems.length === 0) {
+        listInput.value = DEFAULT_LIST.join("\n");
+        listInput.placeholder = "1行に1つずつ入力\n例:\n太郎\n花子\n次郎";
+      }
+      updateForceSelect();
+      updateHiddenDisplay();
+      updateForcePlaceholder();
+      drawWheel();
+      applyRotation();
+    }
+
+    init();
+
+    spinBtn.addEventListener("click", spin);
+
+    canvas.addEventListener("click", (e) => {
+      if (isSpinning) return;
+      onCenterClick(e);
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      if (Math.hypot(x - cx, y - cy) > rect.width * 0.12) {
+        spin();
+      }
+    });
+
+    hideLastBtn.addEventListener("click", () => hideItem(lastResult));
+    document.getElementById("bannerHideBtn").addEventListener("click", () => hideItem(lastResult));
+    document.getElementById("bannerCloseBtn").addEventListener("click", () => {
+      resultBanner.classList.remove("show");
+    });
+    resultBanner.addEventListener("click", (e) => {
+      if (e.target === resultBanner || e.target.classList.contains("name") || e.target.classList.contains("label")) {
+        resultBanner.classList.remove("show");
+      }
+    });
+
+    document.getElementById("editBtn").addEventListener("click", () => {
+      if (allItems.length === 0) {
+        listInput.value = DEFAULT_LIST.join("\n");
+      } else {
+        listInput.value = allItems.join("\n");
+      }
+      updateHiddenDisplay();
+      editPanel.style.display = editPanel.style.display === "none" ? "block" : "none";
+    });
+    document.getElementById("closeEditBtn").addEventListener("click", () => {
+      editPanel.style.display = "none";
+    });
+    document.getElementById("applyListBtn").addEventListener("click", applyList);
+    document.getElementById("defaultListBtn").addEventListener("click", setDefaultList);
+    document.getElementById("clearDataBtn").addEventListener("click", () => {
+      if (confirm("このブラウザに保存されたデータをすべて消しますか？")) {
+        localStorage.removeItem("roulette_v3");
+        localStorage.removeItem("roulette_v2");
+        allItems = [];
+        hiddenSet = new Set();
+        forceQueue = [];
+        title = "Web ルーレット";
+        rebuildActive();
+        titleText.textContent = title;
+        listInput.value = DEFAULT_LIST.join("\n");
+        forceOrderInput.value = "";
+        updateForceSelect();
+        updateHiddenDisplay();
+        updateForcePlaceholder();
+        drawWheel();
+        save();
+        showToast("データを消去しました");
+      }
+    });
+
+    document.getElementById("resetHiddenBtn").addEventListener("click", resetHidden);
+    document.getElementById("applyForceOrderBtn").addEventListener("click", applyForceOrder);
+    document.getElementById("clearForceOrderBtn").addEventListener("click", clearForceOrder);
+
+    document.getElementById("fsBtn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+        document.body.classList.add("fullscreen");
+      } else {
+        document.exitFullscreen?.();
+        document.body.classList.remove("fullscreen");
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) document.body.classList.remove("fullscreen");
+    });
+
+    titleText.addEventListener("click", startEditTitle);
+    titleInput.addEventListener("blur", finishEditTitle);
+    titleInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        titleInput.blur();
+      }
+      if (e.key === "Escape") {
+        titleInput.value = title;
+        titleInput.blur();
+      }
+    });
+
+    document.getElementById("closeSecretBtn").addEventListener("click", () => {
+      secretPanel.classList.remove("open");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+
+      if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        spin();
+      } else if (e.key === "s" || e.key === "S") {
+        if (lastResult) hideItem(lastResult);
+      } else if (e.key === "r" || e.key === "R") {
+        resetHidden();
+      } else if (e.key === "e" || e.key === "E") {
+        document.getElementById("editBtn").click();
+      } else if (e.key === "f" || e.key === "F") {
+        document.getElementById("fsBtn").click();
+      } else if (e.key === "`" || e.code === "Backquote") {
+        secretPanel.classList.toggle("open");
+      } else if (e.key === "Escape") {
+        secretPanel.classList.remove("open");
+        resultBanner.classList.remove("show");
+        editPanel.style.display = "none";
+      }
+    });
+  </script>
+</body>
+</html>
