@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>サイコロ 3D</title>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --card: #1a1f35;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #e94560;
+      --border: #2a3348;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 30%, #1a2040 0%, #0f1220 70%);
+      font-family: "Hiragino Sans", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 12px 40px;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .header {
+      width: min(480px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      z-index: 10;
+    }
+
+    #titleText {
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #titleText:hover { color: var(--accent); }
+
+    #titleInput {
+      display: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 4px 10px;
+      outline: none;
+      background: var(--card);
+      color: var(--text);
+      width: 200px;
+    }
+
+    .header-actions { display: flex; gap: 6px; }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .icon-btn:hover { background: #243049; }
+
+    #canvas-wrap {
+      width: min(420px, 96vw);
+      height: min(340px, 55vh);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.06);
+      background: #12162a;
+      position: relative;
+      margin: 8px 0 12px;
+      cursor: pointer;
+    }
+
+    #canvas-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .sum-display {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      min-height: 1.4em;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .sum-display strong {
+      color: #fbbf24;
+      font-size: 1.5rem;
+    }
+
+    .main-actions {
+      width: min(420px, 96vw);
+      margin-bottom: 14px;
+    }
+
+    .btn-roll {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #e94560, #c73e54);
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(233, 69, 96, 0.4);
+      letter-spacing: 0.04em;
+      transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s;
+    }
+
+    .btn-roll:active:not(:disabled) { transform: scale(0.98); }
+    .btn-roll:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-roll:hover:not(:disabled) { box-shadow: 0 8px 30px rgba(233, 69, 96, 0.5); }
+
+    .panel {
+      width: min(420px, 96vw);
+      background: var(--card);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+    }
+
+    .panel-header h2 { font-size: 0.95rem; font-weight: 700; }
+
+    .panel-body { padding: 14px 16px 16px; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+
+    .setting-row label { font-size: 0.9rem; font-weight: 600; }
+
+    .stepper { display: flex; align-items: center; gap: 8px; }
+
+    .stepper button {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #243049;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .stepper button:hover { background: #2d3a55; }
+
+    .stepper .val {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+    }
+
+    .panel-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .result-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%) translateY(140%);
+      background: #1a1f35;
+      border-radius: 16px;
+      padding: 16px 22px;
+      box-shadow: 0 16px 50px rgba(0,0,0,0.5);
+      z-index: 100;
+      min-width: min(260px, 90vw);
+      text-align: center;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid var(--border);
+    }
+
+    .result-banner.show { transform: translateX(-50%) translateY(0); }
+
+    .result-banner .label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .result-banner .name { font-size: 1.7rem; font-weight: 800; color: #fbbf24; }
+    .result-banner .detail { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+
+    .result-banner .close-btn {
+      margin-top: 12px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #243049;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .secret-panel {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 300px;
+      background: #12162a;
+      color: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      z-index: 200;
+      box-shadow: 0 16px 50px rgba(0,0,0,0.55);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .secret-panel.open { display: block; }
+
+    .secret-panel h3 {
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      opacity: 0.9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .secret-panel label {
+      display: block;
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+
+    .secret-panel textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.35);
+      color: #fff;
+      font-size: 0.9rem;
+      font-family: inherit;
+      min-height: 100px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .secret-panel .sec-hint {
+      font-size: 0.72rem;
+      opacity: 0.55;
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    .secret-panel .close-sec {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .secret-panel .sec-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .secret-panel .sec-actions button {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      background: #1e293b;
+      font-size: 0.7rem;
+      font-family: ui-monospace, monospace;
+    }
+
+    .kbd-hint {
+      margin-top: 14px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      opacity: 0.65;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #1a1f35;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      z-index: 300;
+      transition: transform 0.3s;
+      pointer-events: none;
+      border: 1px solid var(--border);
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    body.fullscreen .panel,
+    body.fullscreen .header-actions .hide-on-fs,
+    body.fullscreen .kbd-hint { display: none; }
+
+    body.fullscreen #canvas-wrap {
+      width: min(560px, 96vw);
+      height: min(480px, 70vh);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div id="titleText">サイコロ 3D</div>
+      <input type="text" id="titleInput" maxlength="40" />
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn hide-on-fs" id="settingsBtn" title="設定 (E)">⚙️</button>
+      <button class="icon-btn" id="fsBtn" title="全画面 (F)">⛶</button>
+    </div>
+  </div>
+
+  <div class="sum-display" id="sumDisplay"></div>
+  <div id="canvas-wrap"></div>
+
+  <div class="main-actions">
+    <button class="btn-roll" id="rollBtn">振る！</button>
+  </div>
+
+  <div class="panel" id="settingsPanel" style="display:none;">
+    <div class="panel-header">
+      <h2>設定</h2>
+      <button class="icon-btn" id="closeSettingsBtn" style="width:30px;height:30px;">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="setting-row">
+        <label>サイコロの数</label>
+        <div class="stepper">
+          <button type="button" id="diceMinus">−</button>
+          <span class="val" id="diceCountVal">1</span>
+          <button type="button" id="dicePlus">＋</button>
+        </div>
+      </div>
+      <p class="panel-hint">WebGL による 3D サイコロです。1〜5個まで置けます。</p>
+    </div>
+  </div>
+
+  <div class="result-banner" id="resultBanner">
+    <div class="label">結果</div>
+    <div class="name" id="resultName"></div>
+    <div class="detail" id="resultDetail"></div>
+    <button class="close-btn" id="bannerCloseBtn" type="button">閉じる</button>
+  </div>
+
+  <div class="secret-panel" id="secretPanel">
+    <h3>
+      <span>出る目の順番を設定</span>
+      <button class="close-sec" id="closeSecretBtn">✕</button>
+    </h3>
+    <label>これから出る目（1行＝1回分）</label>
+    <textarea id="forceOrderInput" placeholder=""></textarea>
+    <div class="sec-actions">
+      <button type="button" id="applyForceOrderBtn">この順番で固定</button>
+      <button type="button" id="clearForceOrderBtn">固定解除</button>
+    </div>
+    <p class="sec-hint">
+      1個：行に「4」→ 次に 4<br>
+      複数：行に「2,5,1」→ 各サイコロの目<br>
+      合計だけ：「合計=10」も可<br>
+      空欄／解除で完全ランダム<br><br>
+    </p>
+  </div>
+
+  <div class="kbd-hint">
+    <span class="kbd">Space</span> 振る　
+    <span class="kbd">E</span> 設定　
+    <span class="kbd">F</span> 全画面
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    let diceCount = 1;
+    let isRolling = false;
+    let forceQueue = [];
+    let title = "サイコロ 3D";
+    let clickCount = 0;
+    let clickTimer = null;
+
+    // Three.js
+    let renderer, scene, camera, table;
+    let diceMeshes = [];
+    let animState = null; 
+    const FACE_UP_QUAT = {};
+    function initFaceQuats() {
+      const q = (x, y, z) => {
+        const e = new THREE.Euler(x, y, z, "XYZ");
+        return new THREE.Quaternion().setFromEuler(e);
+      };
+      FACE_UP_QUAT[1] = q(0, 0, 0);
+      FACE_UP_QUAT[6] = q(Math.PI, 0, 0);
+      FACE_UP_QUAT[2] = q(-Math.PI / 2, 0, 0);
+      FACE_UP_QUAT[5] = q(Math.PI / 2, 0, 0);
+      FACE_UP_QUAT[3] = q(0, 0, Math.PI / 2);
+      FACE_UP_QUAT[4] = q(0, 0, -Math.PI / 2);
+    }
+    initFaceQuats();
+    const wrap = document.getElementById("canvas-wrap");
+    const rollBtn = document.getElementById("rollBtn");
+    const sumDisplay = document.getElementById("sumDisplay");
+    const resultBanner = document.getElementById("resultBanner");
+    const resultName = document.getElementById("resultName");
+    const resultDetail = document.getElementById("resultDetail");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const forceOrderInput = document.getElementById("forceOrderInput");
+    const secretPanel = document.getElementById("secretPanel");
+    const titleText = document.getElementById("titleText");
+    const titleInput = document.getElementById("titleInput");
+    const toast = document.getElementById("toast");
+    const diceCountVal = document.getElementById("diceCountVal");
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function save() {
+      try {
+        localStorage.setItem("dice3d_v1", JSON.stringify({ diceCount, title }));
+      } catch (e) {}
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem("dice3d_v1");
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.diceCount) diceCount = Math.min(5, Math.max(1, data.diceCount));
+        if (data.title) title = data.title;
+      } catch (e) {}
+    }
+    function createFaceTexture(value) {
+      const size = 256;
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext("2d");
+      const grd = ctx.createLinearGradient(0, 0, size, size);
+      grd.addColorStop(0, "#fafafa");
+      grd.addColorStop(1, "#e8e8e8");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = "#d0d0d0";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, size - 16, size - 16);
+      const pipR = 22;
+      const positions = {
+        1: [[0.5, 0.5]],
+        2: [[0.28, 0.28], [0.72, 0.72]],
+        3: [[0.28, 0.28], [0.5, 0.5], [0.72, 0.72]],
+        4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+        5: [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]],
+        6: [[0.28, 0.22], [0.72, 0.22], [0.28, 0.5], [0.72, 0.5], [0.28, 0.78], [0.72, 0.78]]
+      };
+      const color = value === 1 || value === 4 ? "#c41e3a" : "#1a1a2e";
+      ctx.fillStyle = color;
+      for (const [px, py] of positions[value]) {
+        ctx.beginPath();
+        ctx.arc(px * size, py * size, pipR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createDiceMesh() {
+      const faceValues = [3, 4, 1, 6, 2, 5];
+      const materials = faceValues.map(v => new THREE.MeshStandardMaterial({
+        map: createFaceTexture(v),
+        roughness: 0.35,
+        metalness: 0.05
+      }));
+
+      const geo = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1);
+      const mesh = new THREE.Mesh(geo, materials);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const edges = new THREE.EdgesGeometry(geo, 20);
+      const edgeLine = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: 0xbbbbbb, transparent: true, opacity: 0.35 })
+      );
+      mesh.add(edgeLine);
+
+      return mesh;
+    }
+
+    function layoutDice() {
+      const spacing = 1.35;
+      const startX = -((diceCount - 1) * spacing) / 2;
+      diceMeshes.forEach((m, i) => {
+        m.position.set(startX + i * spacing, 0.55, 0);
+        m.rotation.set(0, 0, 0);
+        m.quaternion.copy(FACE_UP_QUAT[1]);
+        m.scale.setScalar(1);
+        m.visible = true;
+      });
+    }
+
+    function rebuildDice() {
+      diceMeshes.forEach(m => {
+        scene.remove(m);
+        m.geometry.dispose();
+        if (Array.isArray(m.material)) m.material.forEach(mat => {
+          if (mat.map) mat.map.dispose();
+          mat.dispose();
+        });
+      });
+      diceMeshes = [];
+
+      for (let i = 0; i < diceCount; i++) {
+        const m = createDiceMesh();
+        scene.add(m);
+        diceMeshes.push(m);
+      }
+      layoutDice();
+      updateForcePlaceholder();
+    }
+    function initThree() {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      wrap.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x12162a);
+
+      camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
+      camera.position.set(0, 5.2, 7.5);
+      camera.lookAt(0, 0.3, 0);
+      const amb = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(amb);
+      const dir = new THREE.DirectionalLight(0xfff5e6, 1.35);
+      dir.position.set(3, 8, 4);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(1024, 1024);
+      dir.shadow.camera.near = 1;
+      dir.shadow.camera.far = 20;
+      dir.shadow.camera.left = -6;
+      dir.shadow.camera.right = 6;
+      dir.shadow.camera.top = 6;
+      dir.shadow.camera.bottom = -6;
+      scene.add(dir);
+      const fill = new THREE.DirectionalLight(0x8ec5ff, 0.35);
+      fill.position.set(-4, 3, -2);
+      scene.add(fill);
+      const tableGeo = new THREE.PlaneGeometry(14, 10);
+      const tableMat = new THREE.MeshStandardMaterial({
+        color: 0x1a3a2a,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+      table = new THREE.Mesh(tableGeo, tableMat);
+      table.rotation.x = -Math.PI / 2;
+      table.position.y = 0;
+      table.receiveShadow = true;
+      scene.add(table);
+      const gridHelper = new THREE.GridHelper(12, 12, 0x2a5a40, 0x1e4432);
+      gridHelper.position.y = 0.01;
+      scene.add(gridHelper);
+      rebuildDice();
+      window.addEventListener("resize", onResize);
+      animate();
+    }
+
+    function onResize() {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeOutElastic(t) {
+      if (t === 0 || t === 1) return t;
+      return Math.pow(2, -10 * t) * Math.sin((t - 0.075) * (2 * Math.PI) / 0.3) + 1;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (animState) {
+        const now = performance.now();
+        const t = Math.min(1, (now - animState.start) / animState.duration);
+        const spinPhase = Math.min(1, t / 0.65);
+        const settlePhase = Math.max(0, (t - 0.55) / 0.45);
+
+        diceMeshes.forEach((mesh, i) => {
+          const fromQ = animState.fromQuats[i];
+          const toQ = animState.toQuats[i];
+          const fromP = animState.fromPos[i];
+          const toP = animState.toPos[i];
+          const jump = Math.sin(Math.min(1, t) * Math.PI) * (1.8 + i * 0.15);
+          const y = fromP.y + (toP.y - fromP.y) * easeOutCubic(t) + jump * (1 - t * 0.3);
+          const wobble = (1 - t) * Math.sin(t * 20 + i * 2) * 0.25;
+          const x = fromP.x + (toP.x - fromP.x) * easeOutCubic(t) + wobble;
+          const z = fromP.z + (toP.z - fromP.z) * easeOutCubic(t) + wobble * 0.5;
+          mesh.position.set(x, y, z);
+          if (t < 0.7) {
+            const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+              t * 18 + i * 2,
+              t * 14 + i * 1.5,
+              t * 10 + i
+            ));
+            mesh.quaternion.copy(fromQ).multiply(spin);
+          } else {
+            const st = (t - 0.7) / 0.3;
+            const mid = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+              0.7 * 18 + i * 2,
+              0.7 * 14 + i * 1.5,
+              0.7 * 10 + i
+            ));
+            const startSettle = fromQ.clone().multiply(mid);
+            mesh.quaternion.slerpQuaternions(startSettle, toQ, easeOutCubic(st));
+          }
+        });
+
+        if (t >= 1) {
+          diceMeshes.forEach((mesh, i) => {
+            mesh.position.copy(animState.toPos[i]);
+            mesh.quaternion.copy(animState.toQuats[i]);
+          });
+          const values = animState.values;
+          animState = null;
+          finishRoll(values);
+        }
+      } else {
+        const t = performance.now() * 0.001;
+        diceMeshes.forEach((m, i) => {
+          if (!isRolling) {
+            m.position.y = 0.55 + Math.sin(t * 1.2 + i * 0.8) * 0.02;
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+    function randomValues() {
+      return Array.from({ length: diceCount }, () => 1 + Math.floor(Math.random() * 6));
+    }
+
+    function valuesFromSum(targetSum) {
+      const min = diceCount;
+      const max = diceCount * 6;
+      if (targetSum < min || targetSum > max) return null;
+      const vals = Array(diceCount).fill(1);
+      let remain = targetSum - diceCount;
+      const order = Array.from({ length: diceCount }, (_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      for (const i of order) {
+        if (remain <= 0) break;
+        const add = Math.min(5, remain);
+        const take = Math.floor(Math.random() * (add + 1));
+        vals[i] += take;
+        remain -= take;
+      }
+      for (let i = 0; remain > 0 && i < diceCount; i++) {
+        const can = 6 - vals[i];
+        const take = Math.min(can, remain);
+        vals[i] += take;
+        remain -= take;
+      }
+      return vals;
+    }
+
+    function parseForceLine(line) {
+      line = line.trim();
+      if (!line) return null;
+      const sumMatch = line.match(/^(?:合計|sum)\s*[=:：]?\s*(\d+)$/i);
+      if (sumMatch) return valuesFromSum(Number(sumMatch[1]));
+
+      const parts = line.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+      if (parts.length === 1 && diceCount === 1) {
+        const n = Number(parts[0]);
+        if (!isNaN(n) && n >= 1 && n <= 6) return [n];
+        return null;
+      }
+      if (parts.length === diceCount) {
+        const nums = parts.map(Number);
+        if (nums.every(n => !isNaN(n) && n >= 1 && n <= 6)) return nums;
+      }
+      return null;
+    }
+
+    function resolveValues() {
+      while (forceQueue.length > 0) {
+        const next = forceQueue.shift();
+        if (next && next.length === diceCount) return next;
+      }
+      return randomValues();
+    }
+
+    function updateForcePlaceholder() {
+      if (diceCount === 1) {
+        forceOrderInput.placeholder = "例:\n4\n6\n1\n\n空欄＋固定解除で完全ランダム";
+      } else {
+        const sample = Array.from({ length: diceCount }, (_, i) => ((i * 2) % 6) + 1).join(",");
+        forceOrderInput.placeholder = "例:\n" + sample + "\n合計=10\n\n空欄＋固定解除で完全ランダム";
+      }
+    }
+
+    function roll() {
+      if (isRolling || animState) return;
+      isRolling = true;
+      rollBtn.disabled = true;
+      resultBanner.classList.remove("show");
+      sumDisplay.innerHTML = "";
+
+      const values = resolveValues();
+      const duration = 1800 + Math.random() * 600;
+
+      const fromQuats = diceMeshes.map(m => m.quaternion.clone());
+      const toQuats = values.map(v => FACE_UP_QUAT[v].clone());
+      toQuats.forEach(q => {
+        const ySpin = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          (Math.random() - 0.5) * 0.5
+        );
+        q.premultiply(ySpin);
+      });
+
+      const fromPos = diceMeshes.map(m => m.position.clone());
+      const spacing = 1.35;
+      const startX = -((diceCount - 1) * spacing) / 2;
+      const toPos = diceMeshes.map((_, i) => new THREE.Vector3(startX + i * spacing, 0.55, 0));
+
+      animState = {
+        start: performance.now(),
+        duration,
+        fromQuats,
+        toQuats,
+        fromPos,
+        toPos,
+        values
+      };
+    }
+
+    function finishRoll(values) {
+      isRolling = false;
+      rollBtn.disabled = false;
+
+      const sum = values.reduce((a, b) => a + b, 0);
+      if (diceCount === 1) {
+        sumDisplay.innerHTML = "";
+        resultName.textContent = String(values[0]);
+        resultDetail.textContent = "";
+      } else {
+        sumDisplay.innerHTML = "合計 <strong>" + sum + "</strong>";
+        resultName.textContent = String(sum);
+        resultDetail.textContent = values.join(" + ") + " = " + sum;
+      }
+      resultBanner.classList.add("show");
+      if (navigator.vibrate) navigator.vibrate(30);
+    }
+
+    function applyForceOrder() {
+      const lines = forceOrderInput.value.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
+      if (lines.length === 0) {
+        forceQueue = [];
+        showToast("順番固定を解除しました");
+        return;
+      }
+      const parsed = [];
+      for (const line of lines) {
+        const v = parseForceLine(line);
+        if (!v) {
+          showToast("形式が正しくない行があります（" + line + "）");
+          return;
+        }
+        parsed.push(v);
+      }
+      forceQueue = parsed;
+      showToast(forceQueue.length + "回分の出目を固定しました");
+    }
+
+    function clearForceOrder() {
+      forceQueue = [];
+      forceOrderInput.value = "";
+      showToast("固定を解除しました（完全ランダム）");
+    }
+
+    function setDiceCount(n) {
+      diceCount = Math.min(5, Math.max(1, n));
+      diceCountVal.textContent = String(diceCount);
+      forceQueue = [];
+      rebuildDice();
+      sumDisplay.innerHTML = "";
+      save();
+    }
+    rollBtn.addEventListener("click", roll);
+
+    wrap.addEventListener("click", () => {
+      if (isRolling) return;
+      clickCount++;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => { clickCount = 0; }, 600);
+      if (clickCount >= 3) {
+        clickCount = 0;
+        secretPanel.classList.toggle("open");
+        return;
+      }
+      roll();
+    });
+
+    document.getElementById("diceMinus").addEventListener("click", () => setDiceCount(diceCount - 1));
+    document.getElementById("dicePlus").addEventListener("click", () => setDiceCount(diceCount + 1));
+
+    document.getElementById("settingsBtn").addEventListener("click", () => {
+      settingsPanel.style.display = settingsPanel.style.display === "none" ? "block" : "none";
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+      settingsPanel.style.display = "none";
+    });
+
+    document.getElementById("bannerCloseBtn").addEventListener("click", () => {
+      resultBanner.classList.remove("show");
+    });
+
+    document.getElementById("applyForceOrderBtn").addEventListener("click", applyForceOrder);
+    document.getElementById("clearForceOrderBtn").addEventListener("click", clearForceOrder);
+    document.getElementById("closeSecretBtn").addEventListener("click", () => secretPanel.classList.remove("open"));
+
+    document.getElementById("fsBtn").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+        document.body.classList.add("fullscreen");
+        setTimeout(onResize, 100);
+      } else {
+        document.exitFullscreen?.();
+        document.body.classList.remove("fullscreen");
+        setTimeout(onResize, 100);
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) document.body.classList.remove("fullscreen");
+      setTimeout(onResize, 100);
+    });
+
+    titleText.addEventListener("click", () => {
+      titleInput.value = title;
+      titleText.style.display = "none";
+      titleInput.style.display = "block";
+      titleInput.focus();
+      titleInput.select();
+    });
+    titleInput.addEventListener("blur", () => {
+      title = titleInput.value.trim() || "サイコロ 3D";
+      titleText.textContent = title;
+      document.title = title;
+      titleInput.style.display = "none";
+      titleText.style.display = "block";
+      save();
+    });
+    titleInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); titleInput.blur(); }
+      if (e.key === "Escape") { titleInput.value = title; titleInput.blur(); }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        roll();
+      } else if (e.key === "e" || e.key === "E") {
+        document.getElementById("settingsBtn").click();
+      } else if (e.key === "f" || e.key === "F") {
+        document.getElementById("fsBtn").click();
+      } else if (e.key === "`" || e.code === "Backquote") {
+        secretPanel.classList.toggle("open");
+      } else if (e.key === "Escape") {
+        secretPanel.classList.remove("open");
+        resultBanner.classList.remove("show");
+        settingsPanel.style.display = "none";
+      }
+    });
+    load();
+    titleText.textContent = title;
+    document.title = title;
+    diceCountVal.textContent = String(diceCount);
+    initThree();
+  </script>
+</body>
+</html>
