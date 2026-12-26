@@ -405,6 +405,7 @@ const items = [
 {title:"Wi-Fi QRコード作成",desc:"Wi-Fi QRコード作成ツール。",path:"Code/wifi-qr/index.html",icon:"▦",category:"developer",tags:["QRコード"]},
 {title:"URL短縮",desc:"外部サービスを利用して長いURLを短縮するツール。",path:"Code/url-shortener/index.html",icon:"🔗",category:"developer",tags:["URL","短縮"]},
 {title:"画像QRコード読取",desc:"画像QRコード読取ツール。",path:"Code/qr-reader/index.html",icon:"▦",category:"developer",tags:["QRコード"]},
+{title:"Round and Round Inc.",desc:"回転ドアを動かして来客を増やし、設備を強化していくインクリメンタル・シミュレーション。Steamで開く。",path:"https://store.steampowered.com/app/5455960/Round_and_Round_Inc/",icon:"🚪",category:"game",tags:["シミュレーション","放置"]},
 ];
 
 const categoryNames = {
@@ -449,6 +450,7 @@ function escapeHtml(value) {
   })[char]);
 }
 function itemUrl(path) {
+  if (/^https:\/\//i.test(path)) return path;
   return String(path).split("/").map(segment => encodeURIComponent(segment)).join("/");
 }
 function selectCategory(category) {
