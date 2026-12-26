@@ -113,7 +113,7 @@ function log(message){const p=document.createElement("p");p.textContent=new Date
 function render(){
 el("money").textContent=yen(state.money);
 el("guests").textContent=state.guests.toLocaleString("ja-JP")+" 人";
-el("income").textContent=yen(state.auto?state.speed*state.ticket*state.ads*0.8:0);
+el("income").textContent=yen(state.auto?state.speed*(1+state.ads)*state.ticket*1000/Math.max(500,2500-state.ads*250):0);
 const c=costs();
 el("price-speed").textContent=yen(c.speed);el("price-ticket").textContent=yen(c.ticket);el("price-ads").textContent=yen(c.ads);
 el("upgrade-speed").disabled=state.money<c.speed;
@@ -152,7 +152,9 @@ log("自動運転を"+(state.auto?"開始":"停止")+"しました。");render()
 });
 const away=Math.min(3600,Math.max(0,(Date.now()-state.last)/1000));
 if(state.auto&&away>1){const cycles=Math.floor(away/rate());const count=cycles*state.speed*(1+state.ads);state.guests+=count;state.money+=count*state.ticket;log("離席中の営業で"+yen(count*state.ticket)+"を獲得しました。")}
-render();save();
+render();
+if(state.auto){timer=setInterval(()=>serve(false),Math.max(500,2500-state.ads*250));}
+save();
 </script>
 </body>
 </html>
