@@ -397,31 +397,62 @@
     $('supportNote').textContent = 'このブラウザは画面共有(getDisplayMedia)に対応していません。Webカメラ録画のみ利用できます。';
   }
 
+  // ---- MIME candidates（実機で通りやすい順） ----
   const MP4_CANDIDATES = [
-    'video/mp4;codecs=avc1.640028,mp4a.40.2',
+    'video/mp4;codecs=avc1,mp4a.40.2',
     'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-    'video/mp4'
+    'video/mp4;codecs=avc1.4D001E,mp4a.40.2',
+    'video/mp4;codecs=avc1.640028,mp4a.40.2',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/mp4;codecs=av01,mp4a.40.2',
+    'video/mp4;codecs=av01'
   ];
   const WEBM_CANDIDATES = [
-    'video/webm;codecs=av01,opus',
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=av01,opus',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
     'video/webm'
   ];
+
   const mp4Supported = !!(window.MediaRecorder && MP4_CANDIDATES.some(c => MediaRecorder.isTypeSupported(c)));
   if (!mp4Supported) {
     $('formatSelect').value = 'webm';
     document.querySelector('#formatSelect option[value="mp4"]').disabled = true;
     document.querySelector('#formatSelect option[value="mp4"]').textContent = 'MP4（このブラウザは非対応）';
-    $('formatNote').textContent = 'このブラウザはMP4での直接録画に対応していません。WebMで保存されます（多くのプレーヤーで再生可能です）。';
+    $('formatNote').textContent = 'このブラウザはMP4での直接録画に対応していません。WebMで保存されます。';
   } else {
-    $('formatNote').textContent = 'MP4はChrome/Edgeの新しめのバージョンで直接録画できます。';
+    $('formatNote').textContent = 'MP4は環境（OS・GPU・ブラウザ版）により使える場合と使えない場合があります。開始時に実際の形式を確認します。';
+  }
+
+  function pickMimeType(prefer) {
+    const order = (prefer === 'mp4')
+      ? MP4_CANDIDATES.concat(WEBM_CANDIDATES)
+      : WEBM_CANDIDATES;
+    for (const c of order) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
+    }
+    return '';
+  }
+
+  function isMp4Mime(mt) {
+    return !!(mt && (mt.includes('mp4') || mt.includes('avc1') || mt.includes('av01')));
+  }
+  function isWebmMime(mt) {
+    return !!(mt && (mt.includes('webm') || mt.includes('matroska') || mt.includes('x-matroska')));
+  }
+  function extFromMime(mt) {
+    if (isMp4Mime(mt)) return 'mp4';
+    if (isWebmMime(mt)) return 'webm';
+    return 'webm';
   }
 
   function showError(msg) {
     errorBanner.textContent = msg;
     errorBanner.classList.add('show');
-    setTimeout(() => errorBanner.classList.remove('show'), 6000);
+    setTimeout(() => errorBanner.classList.remove('show'), 7000);
   }
 
   // ---- source mode selector ----
@@ -722,19 +753,11 @@
   }
 
   // ---- recording ----
-  function pickMimeType() {
-    const pref = $('formatSelect').value;
-    const order = (pref === 'mp4') ? MP4_CANDIDATES.concat(WEBM_CANDIDATES) : WEBM_CANDIDATES;
-    for (const c of order) {
-      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
-    }
-    return '';
-  }
-
   $('btnRecord').addEventListener('click', () => {
     if (!finalStream) return;
     recordedChunks = [];
-    const mimeType = pickMimeType();
+    const prefer = $('formatSelect').value;
+    const mimeType = pickMimeType(prefer);
     const [w, h] = getResolution();
     const fps = getFps();
     const options = { videoBitsPerSecond: estimateBitrate(w, h, fps) };
@@ -743,8 +766,20 @@
     try {
       mediaRecorder = new MediaRecorder(finalStream, options);
     } catch (e) {
-      showError('この設定での録画開始に失敗しました。解像度／FPSを下げてお試しください。');
-      return;
+      // 指定 MIME で失敗したら形式なしで再試行
+      try {
+        mediaRecorder = new MediaRecorder(finalStream, { videoBitsPerSecond: options.videoBitsPerSecond });
+      } catch (e2) {
+        showError('この設定での録画開始に失敗しました。解像度／FPSを下げてお試しください。');
+        return;
+      }
+    }
+
+    const actualMime = mediaRecorder.mimeType || mimeType || 'video/webm';
+    if (prefer === 'mp4' && !isMp4Mime(actualMime)) {
+      showError('MP4での録画に失敗したため、実際の形式は ' + (actualMime || 'WebM') + ' になります。Chrome/Edge 最新版、または解像度を下げて再試行してください。');
+    } else if (prefer === 'webm' && isMp4Mime(actualMime)) {
+      showError('この環境では WebM の代わりに MP4 で録画されます。');
     }
 
     mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
@@ -802,10 +837,10 @@
     clipCounter++;
     const now = new Date();
     const stamp = now.toISOString().replace(/[:T]/g, '-').slice(0, 19);
-    const ext = mt.includes('mp4') ? 'mp4' : 'webm';
+    const ext = extFromMime(mt);
     const filename = `tally_${stamp}.${ext}`;
     const durationMs = performance.now() - recStartTime - pausedAccum;
-    addClip({ url, filename, size: blob.size, durationMs, res: readoutText() });
+    addClip({ url, filename, size: blob.size, durationMs, res: readoutText(), mime: mt });
   }
 
   function addClip(clip) {
@@ -813,13 +848,14 @@
     const emptyMsg = list.querySelector('.empty');
     if (emptyMsg) emptyMsg.remove();
 
+    const formatLabel = isMp4Mime(clip.mime) ? 'MP4' : (isWebmMime(clip.mime) ? 'WebM' : (clip.mime || 'unknown'));
     const row = document.createElement('div');
     row.className = 'clip';
     row.innerHTML = `
       <div class="num mono">${String(clipCounter).padStart(2, '0')}</div>
       <div class="meta">
         <div class="name">${clip.filename}</div>
-        <div class="sub">${clip.res} · ${formatDuration(clip.durationMs)} · ${formatBytes(clip.size)}</div>
+        <div class="sub">${clip.res} · ${formatDuration(clip.durationMs)} · ${formatBytes(clip.size)} · ${formatLabel}</div>
       </div>
       <div class="actions">
         <a href="${clip.url}" download="${clip.filename}"><button class="primary">保存</button></a>
