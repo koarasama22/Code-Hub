@@ -3,24 +3,114 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Downdetector | CODE HUB</title>
+<meta name="theme-color" content="#10131b">
+<title>サービス障害情報 | CODE HUB</title>
 <style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--panel2:#202838;--line:#2d3748;--text:#eef3fb;--muted:#9ba8bb;--accent:#70a5ff;--green:#42d392;--yellow:#ffc857;--red:#ff6878;--gray:#9ba8bb}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;background:#0f0f13;color:#f0f0f5;font-family:"Segoe UI","Hiragino Sans",Meiryo,sans-serif}
-header{height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;background:#1a1a24;border-bottom:1px solid #2a2a3a}
-a{color:#00d4ff;text-decoration:none}
-strong{font-size:15px}
-main{height:calc(100% - 53px)}
-iframe{width:100%;height:100%;border:0;background:white}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#26395b 0,transparent 55%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;min-height:100vh}
+a{color:inherit}
+header{border-bottom:1px solid var(--line);background:#10131bcc;backdrop-filter:blur(12px);position:sticky;top:0;z-index:5}
+.header-inner{max-width:1120px;margin:auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+.back{color:var(--accent);text-decoration:none;font-size:14px;white-space:nowrap}
+.brand{font-weight:750;letter-spacing:.02em}
+.wrap{max-width:1120px;margin:auto;padding:34px 20px 60px}
+h1{font-size:clamp(26px,4vw,38px);margin:0}
+.lead{color:var(--muted);margin:9px 0 0;line-height:1.7}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:25px 0 18px}
+.updated{font-size:13px;color:var(--muted)}
+button{border:1px solid #42639a;background:#203657;color:#eaf2ff;border-radius:10px;padding:10px 15px;font:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.summary{border:1px solid var(--line);background:linear-gradient(120deg,#1c293b,#19212d);border-radius:16px;padding:18px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px}
+.summary-dot{width:12px;height:12px;border-radius:50%;background:var(--gray);flex:none}
+.summary strong{font-size:16px}
+.summary p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:13px}
+.service{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px;min-height:130px}
+.service-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.name{font-weight:700}
+.pill{font-size:12px;border-radius:999px;padding:5px 9px;background:#303b4d;color:var(--gray);white-space:nowrap}
+.pill.ok{background:#143d32;color:var(--green)}
+.pill.warn{background:#47371a;color:var(--yellow)}
+.pill.bad{background:#4b2029;color:var(--red)}
+.detail{color:var(--muted);font-size:13px;line-height:1.6;margin:12px 0 0}
+.error{color:var(--yellow)}
+.note{margin-top:24px;padding:15px 17px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:13px;line-height:1.75}
+footer{text-align:center;color:#718096;font-size:12px;margin-top:28px}
+@media(max-width:560px){.wrap{padding:25px 14px 45px}.header-inner{padding:12px 14px}.summary{align-items:flex-start}}
 </style>
 </head>
 <body>
-<header>
-<a href="../../index.html">← CODE HUB</a>
-<strong>Downdetector</strong>
-</header>
-<main>
-<iframe src="https://downdetector.jp/" title="Downdetector" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<header><div class="header-inner"><a class="back" href="../../index.html">← CODE HUB</a><div class="brand">SERVICE STATUS</div></div></header>
+<main class="wrap">
+<h1>サービス障害情報</h1>
+<p class="lead">主要なWebサービスの公式ステータスをまとめて確認できます。各サービスが公開しているステータス情報を取得して表示します。</p>
+<div class="toolbar"><div class="updated" id="updated">情報を取得しています…</div><button id="refresh">↻ 最新情報に更新</button></div>
+<section class="summary"><span class="summary-dot" id="summary-dot"></span><div><strong id="summary-title">確認中…</strong><p id="summary-text">各サービスの公式ステータスを取得しています。</p></div></section>
+<section class="grid" id="services" aria-live="polite"></section>
+<div class="note">このページはDowndetectorの利用者報告・障害検知グラフを再現するものではありません。各サービス運営元が公開する公式ステータス情報を表示します。情報の反映には時間差がある場合があり、取得できない場合は「取得できません」と表示します。</div>
+<footer>CODE HUB · SERVICE STATUS</footer>
 </main>
+<script>
+const services=[
+{name:"GitHub",url:"https://www.githubstatus.com/api/v2/summary.json"},
+{name:"Cloudflare",url:"https://www.cloudflarestatus.com/api/v2/summary.json"},
+{name:"OpenAI",url:"https://status.openai.com/api/v2/summary.json"},
+{name:"Discord",url:"https://discordstatus.com/api/v2/summary.json"},
+{name:"Vercel",url:"https://www.vercel-status.com/api/v2/summary.json"},
+{name:"Netlify",url:"https://www.netlifystatus.com/api/v2/summary.json"},
+{name:"npm",url:"https://status.npmjs.org/api/v2/summary.json"},
+{name:"Atlassian",url:"https://status.atlassian.com/api/v2/summary.json"},
+{name:"Slack",url:"https://status.slack.com/api/v2/summary.json"},
+{name:"Stripe",url:"https://status.stripe.com/api/v2/summary.json"}
+];
+const labels={none:"正常稼働",operational:"正常稼働",minor:"軽微な障害",major:"重大な障害",critical:"深刻な障害",maintenance:"メンテナンス中",degraded_performance:"パフォーマンス低下",partial_outage:"一部で障害",major_outage:"大規模な障害",under_maintenance:"メンテナンス中"};
+const root=document.getElementById("services");
+const refreshButton=document.getElementById("refresh");
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function statusClass(indicator){if(["none","operational"].includes(indicator))return"ok";if(["minor","maintenance","degraded_performance","under_maintenance"].includes(indicator))return"warn";if(["major","critical","partial_outage","major_outage"].includes(indicator))return"bad";return"";}
+function statusLabel(indicator,description){return labels[indicator]||description||"状態不明";}
+function card(service,result){
+if(result.error)return '<article class="service"><div class="service-top"><span class="name">'+escapeHtml(service.name)+'</span><span class="pill warn">取得できません</span></div><p class="detail error">公式ステータスを読み込めませんでした。通信制限または一時的な接続エラーの可能性があります。</p></article>';
+const status=result.data.status||{};
+const cls=statusClass(status.indicator);
+const incidents=result.data.incidents||[];
+const components=(result.data.components||[]).filter(x=>x.status!=="operational");
+const issueNames=incidents.slice(0,2).map(x=>x.name).filter(Boolean);
+const componentNames=components.slice(0,3).map(x=>x.name).filter(Boolean);
+const details=[...issueNames,...componentNames].slice(0,3);
+const detail=details.length?details.join(" / "):"現在、公式ページに未解決の障害は報告されていません。";
+return '<article class="service"><div class="service-top"><span class="name">'+escapeHtml(service.name)+'</span><span class="pill '+cls+'">'+escapeHtml(statusLabel(status.indicator,status.description))+'</span></div><p class="detail">'+escapeHtml(detail)+'</p></article>';
+}
+async function load(){
+refreshButton.disabled=true;
+document.getElementById("summary-title").textContent="確認中…";
+document.getElementById("summary-text").textContent="各サービスの公式ステータスを取得しています。";
+const results=await Promise.all(services.map(async service=>{
+try{
+const response=await fetch(service.url,{cache:"no-store"});
+if(!response.ok)throw new Error("HTTP "+response.status);
+const data=await response.json();
+if(!data.status)throw new Error("Invalid response");
+return{service,data};
+}catch(error){return{service,error:true};}
+}));
+root.innerHTML=results.map(x=>card(x.service,x)).join("");
+const available=results.filter(x=>!x.error);
+const problems=available.filter(x=>!["none","operational"].includes(x.data.status.indicator));
+const failed=results.length-available.length;
+const dot=document.getElementById("summary-dot");
+const title=document.getElementById("summary-title");
+const text=document.getElementById("summary-text");
+if(available.length===0){title.textContent="情報を取得できません";text.textContent="すべての公式ステータス情報を取得できませんでした。";dot.style.background="var(--gray)";}
+else if(problems.length){title.textContent="障害・メンテナンス情報があります";text.textContent=problems.length+"件のサービスで通常以外の状態が報告されています。"+(failed?" "+failed+"件は取得できませんでした。":"");dot.style.background="var(--red)";}
+else{title.textContent="取得できたサービスは正常稼働";text.textContent="確認できた"+available.length+"件のサービスで、公式ページ上の障害は報告されていません。"+(failed?" "+failed+"件は取得できませんでした。":"");dot.style.background="var(--green)";}
+document.getElementById("updated").textContent="最終確認："+new Date().toLocaleString("ja-JP");
+refreshButton.disabled=false;
+}
+refreshButton.addEventListener("click",load);
+load();
+setInterval(load,300000);
+</script>
 </body>
 </html>
