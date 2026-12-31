@@ -435,9 +435,18 @@ function showScreen(screen) {
   categoryScreen.classList.toggle("active", screen === "category");
   listScreen.classList.toggle("active", screen === "list");
 }
-window.addEventListener("popstate", () => {
+function resetToHome() {
+  currentCategory = "all";
+  currentFilter = "all";
+  currentSearch = "";
+  searchInput.value = "";
+  document.querySelectorAll(".filter-btn").forEach(button => {
+    button.classList.toggle("active", button.dataset.filter === "all");
+  });
+  document.getElementById("visible-count").textContent = items.length;
   showScreen("category");
-});
+}
+window.addEventListener("popstate", resetToHome);
 function categoryLabel(category) {
   return categoryNames[category] || category;
 }
