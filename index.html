@@ -443,7 +443,7 @@ function resetToHome() {
   document.querySelectorAll(".filter-btn").forEach(button => {
     button.classList.toggle("active", button.dataset.filter === "all");
   });
-  document.getElementById("visible-count").textContent = items.length;
+  render();
   showScreen("category");
 }
 window.addEventListener("popstate", resetToHome);
@@ -484,7 +484,11 @@ document.querySelectorAll(".category-card").forEach(button => {
   });
 });
 document.getElementById("category-back").addEventListener("click", () => {
-  history.back();
+  if (history.state && history.state.screen === "list") {
+    history.back();
+  } else {
+    resetToHome();
+  }
 });
 document.querySelectorAll(".filter-btn").forEach(button => {
   button.addEventListener("click", () => {
